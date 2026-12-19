@@ -582,14 +582,13 @@ function filtersHtml(){
   // Makers ordered by their best model's score for this model type, highest first; ties alphabetical, Other last.
   const best = {};
   src.forEach(x => { const v = lang ? Math.max(...x.efforts.map(e => e.ii ?? -Infinity)) : (x.elo ?? -Infinity); if (!(x.maker in best) || v > best[x.maker]) best[x.maker] = v; });
-  const openMk = new Set(src.filter(x => x.open === true).map(x => x.maker));
   const fit = weightMakers();
   const makers = Object.keys(best).filter(mk => fit.has(mk)).sort((a, b) => a === 'Other' ? 1 : b === 'Other' ? -1 : (best[b] - best[a]) || a.localeCompare(b));
   const W = [['all', 'All'], ['open', 'Open'], ['closed', 'Closed']], wi = W.findIndex(([k]) => k === S.weights);
   const wseg = `<div class="wseg" id="wSeg" role="radiogroup" aria-label="Weights" data-to="${wi}" style="flex:0 1 260px;--i:${lastWi < 0 ? wi : lastWi}"><span class="wthumb"></span>${W.map(([k, l]) => `<button role="radio" data-w="${k}" aria-checked="${S.weights === k}">${l}</button>`).join('')}</div>`;
   lastWi = wi;
   return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px"><h4 style="margin:0">Weights</h4>${wseg}</div>
-    <h4>Maker</h4><div class="wrap" id="mkWrap">${makers.map(mk => `<button class="chip" data-mk="${esc(mk)}" aria-pressed="${S.makers.has(mk)}">${mkLogo(mk)}${esc(mk)}${openMk.has(mk) ? '<span style="margin-left:6px;font-size:11px;font-weight:500;opacity:.6">open</span>' : ''}</button>`).join('')}</div><button id="mkMore" hidden style="margin:10px auto 0;align-items:center;gap:8px;background:none;border:0;padding:6px 12px;color:var(--rose);font-size:14px;font-weight:600;white-space:nowrap">See all</button>
+    <h4>Maker</h4><div class="wrap" id="mkWrap">${makers.map(mk => `<button class="chip" data-mk="${esc(mk)}" aria-pressed="${S.makers.has(mk)}">${mkLogo(mk)}${esc(mk)}</button>`).join('')}</div><button id="mkMore" hidden style="margin:10px auto 0;align-items:center;gap:8px;background:none;border:0;padding:6px 12px;color:var(--rose);font-size:14px;font-weight:600;white-space:nowrap">See all</button>
     ${lang && S.weights === 'open' ? `<h4>Model size</h4><div class="wrap">${CAPS.map(([l], k) => `<button class="chip" data-fcap="${k}" aria-pressed="${S.sizeCap === k}">${l}</button>`).join('')}</div>` : ''}
     ${lang ? `<h4>Effort level</h4><div class="wrap">${EFFORTS.map(([k, l]) => `<button class="chip" data-ef="${k}" aria-pressed="${S.effort === k}">${l}</button>`).join('')}</div>` : ''}
     <label class="sw"><span>Only models on the ${lang && S.axis === 'time' ? 'time' : 'price'} frontier</span><input type="checkbox" id="fPar" ${S.pareto ? 'checked' : ''}></label>
