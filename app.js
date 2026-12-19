@@ -417,23 +417,41 @@ function drawScatter(rows){
   if (fr.length > 1) dots += `<path class="front" d="M${fr.map(r => X(xOf(r)).toFixed(1) + ',' + Y(r.score).toFixed(1)).join('L')}"/>`;
   for (const r of pts.filter(r => !r.front)) dots += `<circle data-k="${esc(r.key)}" cx="${X(xOf(r)).toFixed(1)}" cy="${Y(r.score).toFixed(1)}" r="3.8" fill="${mc(r.maker)}" opacity=".8"/>`;
   for (const r of fr) dots += `<circle data-k="${esc(r.key)}" cx="${X(xOf(r)).toFixed(1)}" cy="${Y(r.score).toFixed(1)}" r="5.4" fill="${mc(r.maker)}" stroke="var(--card)" stroke-width="1.5"/>`;
-  // greedy labels for frontier points
-  const placed = []; let labs = '';
+  // Labels for frontier points: placed around the dot without covering any dot or other label,
+  // moving further out (with a thin leader line) when the near spots are taken. A model's name is
+  // written once; its other effort levels on the curve show just the level.
+  const hit = (bx, list) => list.some(p => bx[0] < p[2] && bx[2] > p[0] && bx[1] < p[3] && bx[3] > p[1]);
+  const obst = [];
+  for (const r of pts){ if (!inView(r)) continue; const rr = r.front ? 7.5 : 5.5, x = X(xOf(r)), y = Y(r.score); obst.push([x - rr, y - rr, x + rr, y + rr]); }
+  for (const v of vpts){ const x = X(xOf(v)), y = Y(v.score); obst.push([x - 4, y - 4, x + 4, y + 4]); }
+  const placed = [], named = new Set(); let labs = '', leads = '';
   const cw = 6.3;
   for (const r of [...fr].sort((a, b) => b.score - a.score || (a.cost ?? 1e9) - (b.cost ?? 1e9))){
     if (!inView(r)) continue;
-    const t = r.name + (S.type === 'language' && r.eff && r.eff !== 'default' ? ' · ' + ELAB[r.eff] : '');
-    const w = t.length * cw, x = X(xOf(r)), y = Y(r.score);
-    const cand = [[x + 8, y + 4, 'start'], [x - 8, y + 4, 'end'], [x - w / 2, y - 10, 'start'], [x - w / 2, y + 18, 'start']];
-    for (const [cx, cy, an] of cand){
-      const bx0 = an === 'end' ? cx - w : cx, bx1 = bx0 + w, by0 = cy - 11, by1 = cy + 3;
-      if (bx0 < M.l || bx1 > W - M.r || by0 < M.t - 4 || by1 > H - M.b) continue;
-      if (placed.some(p => bx0 < p[2] && bx1 > p[0] && by0 < p[3] && by1 > p[1])) continue;
-      placed.push([bx0, by0, bx1, by1]);
-      labs += `<text class="lab" x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" text-anchor="${an}">${esc(t)}</text>`;
-      break;
+    const effT = S.type === 'language' && r.eff && r.eff !== 'default' ? ELAB[r.eff] : '';
+    const t = effT && named.has(r.id) ? effT : r.name + (effT ? ' · ' + effT : '');
+    const w = t.length * cw + 2, x = X(xOf(r)), y = Y(r.score);
+    let done = false;
+    for (const d of [9, 18, 30]){
+      const q = d * .75;
+      const cand = [[x + d, y + 4, 'start'], [x - d, y + 4, 'end'], [x, y - d - 4, 'middle'], [x, y + d + 11, 'middle'],
+        [x + q, y - q - 2, 'start'], [x - q, y - q - 2, 'end'], [x + q, y + q + 10, 'start'], [x - q, y + q + 10, 'end']];
+      for (const [ax, ay, an] of cand){
+        const bx0 = an === 'end' ? ax - w : an === 'middle' ? ax - w / 2 : ax, bx = [bx0, ay - 11, bx0 + w, ay + 3];
+        if (bx[0] < M.l + 2 || bx[2] > W - M.r - 2 || bx[1] < M.t - 4 || bx[3] > H - M.b) continue;
+        if (hit(bx, placed) || hit(bx, obst)) continue;
+        placed.push(bx);
+        labs += `<text class="lab" x="${ax.toFixed(1)}" y="${ay.toFixed(1)}" text-anchor="${an}">${esc(t)}</text>`;
+        if (d > 9){
+          const nx = Math.max(bx[0], Math.min(x, bx[2])), ny = Math.max(bx[1] + 3, Math.min(y, bx[3] - 3)), dx = nx - x, dy = ny - y, L = Math.hypot(dx, dy) || 1;
+          leads += `<line class="lab ldr" x1="${(x + dx / L * 7).toFixed(1)}" y1="${(y + dy / L * 7).toFixed(1)}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}"/>`;
+        }
+        named.add(r.id); done = true; break;
+      }
+      if (done) break;
     }
   }
+  labs = leads + labs;
   svg.innerHTML = `<defs>${clip}</defs>${g}<g clip-path="url(#cp)">${dots}${labs}</g><g id="xh" style="display:none"><line id="xv" class="grid" stroke="var(--rose)"/><line id="xhz" class="grid" stroke="var(--rose)"/><circle id="xc" r="9" fill="none" stroke="var(--ink)" stroke-width="2"/></g>`;
   SC = {pts: pts.concat(vpts.filter(v => !pts.some(r => r.key === v.key))), X, Y, d, base, W, H, M, inView};
   glideDots(svg, fr.map(r => [r.key, X(xOf(r)), Y(r.score)]));
@@ -461,7 +479,7 @@ function glideDots(svg, front){
   glideNext = false;
   cancelAnimationFrame(glideRaf);
   if (!go) return;
-  const layer = svg.querySelector('g[clip-path]'), path = svg.querySelector('path.front'), labs = [...svg.querySelectorAll('text.lab')];
+  const layer = svg.querySelector('g[clip-path]'), path = svg.querySelector('path.front'), labs = [...svg.querySelectorAll('.lab')];
   const moving = [], fresh = [], ghosts = [];
   for (const [k, n] of now){ const o = old.get(k); if (o) moving.push([n.el, o.x, o.y, n.x, n.y]); else fresh.push(n); }
   for (const [k, o] of old){
