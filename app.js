@@ -344,15 +344,30 @@ function barSection(rows, k, title, get, sort, fmt, picker, i){
   const sk = r => { const a = S.type + ':' + r.key; return r.key !== r.id && (S.my.has(a) || PEND.has(a)) ? a : S.type + ':' + r.id; };
   const pend = r => S.onlyMy && PEND.has(sk(r));
   const usBtn = r => unstar && pend(r) ? `<span class="und" role="button" data-undo="${esc(sk(r))}" aria-label="Undo unstar ${esc(r.name)}">Undo<span class="cd">${pendLeft(sk(r))}s</span></span>` : unstar ? `<span class="us" role="button" data-unstar="${esc(sk(r))}" aria-label="Unstar ${esc(r.name)}" title="Unstar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></span>` : '';
-  const rowHtml = r => {
+  const rowHtml = (r, sub) => {
       const v = get(r), w = Math.max(2, (v - lo) / (max - lo) * 100);
-      return `<button class="row${r.front ? ' fr' : ''}${unstar ? ' st' : ''}${pend(r) ? ' pend' : ''}" data-open="${esc(r.id)}"${r.eff ? ` data-oeff="${esc(r.eff)}"` : ''}><span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>
+      const nm = sub ? `<span class="nm">${esc(ELAB[r.eff] || r.eff)}</span>` : `<span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>`;
+      return `<button class="row${sub ? ' sub' : ''}${r.front ? ' fr' : ''}${unstar ? ' st' : ''}${pend(r) ? ' pend' : ''}" data-open="${esc(r.id)}"${r.eff ? ` data-oeff="${esc(r.eff)}"` : ''}>${nm}
         <span class="v">${esc(fmt(v))}${k === 'cost' && r.costEst ? '<small>est.</small>' : ''}</span>${usBtn(r)}<span class="tr"><i style="width:${w.toFixed(1)}%;background:${mc(r.maker)}"></i></span></button>`;
+  };
+  // Back-to-back rows of one model at different effort levels share one name line; each level keeps its own row and value.
+  const rowsHtml = rs => {
+    let out = '';
+    for (let j = 0; j < rs.length;){
+      let n = j + 1;
+      while (n < rs.length && rs[n].id === rs[j].id && rs[n].eff) n++;
+      if (n - j > 1 && rs[j].eff){
+        const r = rs[j];
+        out += `<div class="rgh">${mkLogo(r.maker)}<span>${esc(r.name)}</span>${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</div>` + rs.slice(j, n).map(x => rowHtml(x, true)).join('');
+      } else out += rs.slice(j, n).map(x => rowHtml(x)).join('');
+      j = n;
+    }
+    return out;
   };
   // On Starred, the main ranking groups models under what each editorial pick is best at; the rest sit under "Your stars".
   const groups = unstar && list.some(r => PICKS.has(r.id)) ? STAR_GROUPS.map(([g, test, tip]) => [g, list.filter(r => test(PICKS.get(r.id))), tip]).filter(([, rs]) => rs.length) : null;
   const info = (g, tip) => tip ? `<button class="gi" data-gtip aria-label="About ${g}" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button><span class="gtip" role="note" hidden>${esc(tip)}</span>` : '';
-  const body = groups ? groups.map(([g, rs, tip]) => `<div class="grp">${g}${info(g, tip)}</div>${rs.map(rowHtml).join('')}`).join('') : shown.map(rowHtml).join('');
+  const body = groups ? groups.map(([g, rs, tip]) => `<div class="grp">${g}${info(g, tip)}</div>${rowsHtml(rs)}`).join('') : rowsHtml(shown);
   return `<section class="card"><div class="ch"><h3>${esc(title)}</h3>${picker ? `<button class="chip pick" id="bPick">Choose models</button>` : ''}</div>
     <div class="bars" id="bars-${i}">${body || '<div class="empty">No numbers for these models.</div>'}</div>
     ${!groups && list.length > 12 ? `<button class="more" data-more="${k}">${open ? 'Show fewer' : 'Show all ' + list.length}</button>` : ''}</section>`;
