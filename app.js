@@ -716,7 +716,7 @@ function openModel(id, eff, peek){
   const st = {eff: eff || (lang ? m.def : null), cmp: null};
   const key = S.type + ':' + id;
   const entry = {title: m.name, html: () => lang ? langPage(m, st) : mediaPage(m, st),
-    extra: '', st, m, key, peek: !!peek};
+    extra: '', st, m, key, peek: peek !== false}; // every model page opens as the card first; pulling up shows the whole page
   stack.push(entry); paintSheet();
 }
 // Model page title row: name on one line, star at its right end.
