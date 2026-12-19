@@ -540,19 +540,21 @@ let raf = 0;
 const redrawChart = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; drawScatter(filtered()); }); };
 function bindChart(){
   const box = $('#main');
-  let t0 = null, timer = 0, active = false, pinch = null, moved = false;
+  // Touch shows the crosshair at once, wherever the finger lands in the chart. A drag that starts mostly up or down hands the
+  // gesture back to the page so it can still scroll; any other drag stays with the chart.
+  let t0 = null, tStart = 0, active = false, pinch = null, moved = false, locked = false;
   const rel = (e, t) => { const b = $('#chart').getBoundingClientRect(); return [t.clientX - b.left, t.clientY - b.top]; };
   box.addEventListener('touchstart', e => {
     if (!e.target.closest('#chart') || e.target.closest('#reset')) return;
     if (e.touches.length === 2 && SC){
-      clearTimeout(timer); active = false; hideScrub();
+      active = false; t0 = null; hideScrub();
       const [a, b] = [rel(e, e.touches[0]), rel(e, e.touches[1])];
       pinch = {dx: Math.abs(a[0] - b[0]) || 1, dy: Math.abs(a[1] - b[1]) || 1, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, d: {...SC.d}};
       e.preventDefault(); return;
     }
     if (e.touches.length !== 1) return;
-    t0 = rel(e, e.touches[0]); moved = false;
-    timer = setTimeout(() => { active = true; showScrub(...t0); }, 170);
+    t0 = rel(e, e.touches[0]); moved = false; locked = false; tStart = Date.now();
+    active = true; showScrub(...t0);
   }, {passive: false});
   box.addEventListener('touchmove', e => {
     if (pinch && e.touches.length === 2){
@@ -566,18 +568,23 @@ function bindChart(){
     }
     if (!t0) return;
     const p = rel(e, e.touches[0]);
-    if (active){ e.preventDefault(); showScrub(...p); return; }
-    if (Math.hypot(p[0] - t0[0], p[1] - t0[1]) > 8){ moved = true; clearTimeout(timer); t0 = null; }
+    const dx = Math.abs(p[0] - t0[0]), dy = Math.abs(p[1] - t0[1]);
+    if (!locked){
+      if (dx < 6 && dy < 6){ showScrub(...p); return; }
+      moved = true;
+      if (dy > dx * 2){ active = false; t0 = null; hideScrub(); return; }
+      locked = true;
+    }
+    e.preventDefault(); showScrub(...p);
   }, {passive: false});
   const end = e => {
     if (pinch){ if (e.touches.length < 2) pinch = null; return; }
-    clearTimeout(timer);
-    if (t0 && !active && !moved){ const r = nearest(t0[0], t0[1], 28); if (r){ e.preventDefault(); openModel(r.id); } }
+    if (t0 && !moved && Date.now() - tStart < 300){ const r = nearest(t0[0], t0[1], 28); if (r){ e.preventDefault(); hideScrub(); active = false; t0 = null; openModel(r.id); return; } }
     if (active) hideScrub();
     active = false; t0 = null;
   };
   box.addEventListener('touchend', end, {passive: false});
-  box.addEventListener('touchcancel', () => { clearTimeout(timer); active = false; t0 = null; pinch = null; hideScrub(); });
+  box.addEventListener('touchcancel', () => { active = false; t0 = null; pinch = null; hideScrub(); });
   // mouse and pen
   box.addEventListener('pointermove', e => { if (e.pointerType === 'touch' || !e.target.closest('#chart')) return; const b = $('#chart').getBoundingClientRect(); showScrub(e.clientX - b.left, e.clientY - b.top); });
   box.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideScrub(); }, true);
