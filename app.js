@@ -209,12 +209,18 @@ function editorialPicks(){
 }
 let PICKS = new Map();
 const STAR_GROUPS = [
-  ['Flagships', l => !!l && / flagship$/.test(l)],
-  ['Open', l => l === 'Best open weights'],
-  ['By size', l => !!l && /^Best up to /.test(l)],
-  ['Cheap', l => !!l && /^Best under /.test(l)],
-  ['Your stars', l => !l]
+  ['Flagships', l => !!l && / flagship$/.test(l), "Each top lab's best model at a normal price."],
+  ['Best open', l => l === 'Best open weights', 'The best model with public weights.'],
+  ['By size', l => !!l && /^Best up to /.test(l), 'The best open model in each size class.'],
+  ['Cheap', l => !!l && /^Best under /.test(l), 'The best model under $1 a task.'],
+  ['Your stars', l => !l, '']
 ];
+// Info tips on the Starred group headers: tap the icon to open, tap anywhere else to close.
+document.addEventListener('click', e => {
+  const gi = e.target.closest('[data-gtip]');
+  document.querySelectorAll('.gtip').forEach(t => { if (!gi || t !== gi.nextElementSibling) t.hidden = true; });
+  if (gi){ e.preventDefault(); e.stopPropagation(); const t = gi.nextElementSibling; t.hidden = !t.hidden; gi.setAttribute('aria-expanded', !t.hidden); }
+}, true);
 // Unstarred from the Starred list: gone from the chart at once, dimmed in the lists with an Undo countdown, then removed.
 const PEND = new Map(); let pendTick = 0;
 const pendLeft = k => Math.max(1, Math.ceil((PEND.get(k) - Date.now()) / 1000));
@@ -316,8 +322,9 @@ function barSection(rows, k, title, get, sort, fmt, picker, i){
         <span class="v">${esc(fmt(v))}${k === 'cost' && r.costEst ? '<small>est.</small>' : ''}</span>${usBtn(r)}<span class="tr"><i style="width:${w.toFixed(1)}%;background:${mc(r.maker)}"></i></span></button>`;
   };
   // On Starred, the main ranking groups models under what each editorial pick is best at; the rest sit under "Your stars".
-  const groups = unstar && list.some(r => PICKS.has(r.id)) ? STAR_GROUPS.map(([g, test]) => [g, list.filter(r => test(PICKS.get(r.id)))]).filter(([, rs]) => rs.length) : null;
-  const body = groups ? groups.map(([g, rs]) => `<div class="grp">${g}</div>${rs.map(rowHtml).join('')}`).join('') : shown.map(rowHtml).join('');
+  const groups = unstar && list.some(r => PICKS.has(r.id)) ? STAR_GROUPS.map(([g, test, tip]) => [g, list.filter(r => test(PICKS.get(r.id))), tip]).filter(([, rs]) => rs.length) : null;
+  const info = (g, tip) => tip ? `<button class="gi" data-gtip aria-label="About ${g}" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button><span class="gtip" role="note" hidden>${esc(tip)}</span>` : '';
+  const body = groups ? groups.map(([g, rs, tip]) => `<div class="grp">${g}${info(g, tip)}</div>${rs.map(rowHtml).join('')}`).join('') : shown.map(rowHtml).join('');
   return `<section class="card"><div class="ch"><h3>${esc(title)}</h3>${picker ? `<button class="chip pick" id="bPick">Choose models</button>` : ''}</div>
     <div class="bars" id="bars-${i}">${body || '<div class="empty">No numbers for these models.</div>'}</div>
     ${!groups && list.length > 12 ? `<button class="more" data-more="${k}">${open ? 'Show fewer' : 'Show all ' + list.length}</button>` : ''}</section>`;

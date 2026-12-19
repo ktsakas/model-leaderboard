@@ -118,6 +118,11 @@ main{padding:0 16px calc(32px + var(--safe-b));max-width:860px;margin:0 auto}
 .row .nm.hp .nmt{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 .bars .grp{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:12px 2px 2px}
 .bars .grp:first-child{padding-top:2px}
+.bars .grp{position:relative;display:flex;align-items:center;gap:2px}
+.bars .gi{display:grid;place-items:center;width:24px;height:24px;margin:-4px 0;border:0;background:none;padding:0;border-radius:50%}
+.bars .gi svg{width:14px;height:14px;fill:none;stroke:var(--faint);stroke-width:2;stroke-linecap:round}
+.bars .gi[aria-expanded=true] svg{stroke:var(--rose)}
+.bars .gtip{position:absolute;left:0;top:calc(100% + 4px);z-index:3;max-width:min(280px,80vw);background:var(--ink);color:#111214;border-radius:12px;padding:8px 10px;font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;line-height:1.35;box-shadow:0 6px 24px #0008}
 .pk{flex:0 4 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:8px;font-size:11px;font-weight:600;color:var(--rose);border:1px solid color-mix(in oklab,var(--rose) 45%,transparent);border-radius:999px;padding:0 7px;line-height:18px;white-space:nowrap}
 .starempty p{margin:0 0 10px;color:var(--mute);font-size:15px}
 .cempty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px}
