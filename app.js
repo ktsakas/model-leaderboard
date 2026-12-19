@@ -400,7 +400,22 @@ function paintSheet(){
   $('#shB').scrollTop = 0;
   $('#sheet').classList.add('on'); $('#scrim').classList.add('on');
   if (top.m && S.type === 'language') drawEffortChart(top.m, top.st);
+  clampMakers();
   syncTitle();
+}
+// Filters sheet: show five rows of Maker chips, then See all. A selected chip past row five opens the full list.
+function clampMakers(){
+  const w = $('#mkWrap'), b = $('#mkMore');
+  if (!w || !b) return;
+  const chips = [...w.children];
+  chips.forEach(c => c.style.display = '');
+  const tops = [...new Set(chips.map(c => c.offsetTop))].sort((a, z) => a - z);
+  if (tops.length <= 5){ b.hidden = true; return; }
+  const cut = tops[4], extra = chips.filter(c => c.offsetTop > cut);
+  if (extra.some(c => c.getAttribute('aria-pressed') === 'true')) mkAll = true;
+  b.hidden = false;
+  b.textContent = mkAll ? 'Show less' : 'See all';
+  if (!mkAll) extra.forEach(c => c.style.display = 'none');
 }
 // model pages: the big name is the title; the top bar shows it only once that name scrolls away
 function syncTitle(){
@@ -549,7 +564,12 @@ function openLog(){
 }
 
 // filters
+let mkAll = false;
+// Makers that have at least one model matching the Weights choice, for the current model type.
+const typeSrc = () => S.type === 'language' ? D.language : SUBS[S.type].flatMap(([k]) => D[S.type][k] || []);
+const weightMakers = () => new Set(typeSrc().filter(x => S.weights === 'open' ? x.open === true : S.weights === 'closed' ? x.open === false : true).map(x => x.maker));
 function openFilters(){
+  mkAll = false;
   sheet('Filters', filtersHtml, null, `<button class="chip" id="fReset" style="margin-right:6px">Reset</button>`);
 }
 function filtersHtml(){
@@ -559,10 +579,11 @@ function filtersHtml(){
   const best = {};
   src.forEach(x => { const v = lang ? Math.max(...x.efforts.map(e => e.ii ?? -Infinity)) : (x.elo ?? -Infinity); if (!(x.maker in best) || v > best[x.maker]) best[x.maker] = v; });
   const openMk = new Set(src.filter(x => x.open === true).map(x => x.maker));
-  const makers = Object.keys(best).sort((a, b) => a === 'Other' ? 1 : b === 'Other' ? -1 : (best[b] - best[a]) || a.localeCompare(b));
+  const fit = weightMakers();
+  const makers = Object.keys(best).filter(mk => fit.has(mk)).sort((a, b) => a === 'Other' ? 1 : b === 'Other' ? -1 : (best[b] - best[a]) || a.localeCompare(b));
   const seg = (k, l) => `<button class="chip" data-w="${k}" aria-pressed="${S.weights === k}">${l}</button>`;
-  return `<h4>Maker</h4><div class="wrap">${makers.map(mk => `<button class="chip" data-mk="${esc(mk)}" aria-pressed="${S.makers.has(mk)}">${mkLogo(mk)}${esc(mk)}${openMk.has(mk) ? '<span style="margin-left:6px;font-size:11px;font-weight:500;opacity:.6">open</span>' : ''}</button>`).join('')}</div>
-    <h4>Weights</h4><div class="wrap">${seg('all', 'All')}${seg('open', 'Open')}${seg('closed', 'Closed')}</div>
+  return `<h4>Weights</h4><div class="wrap">${seg('all', 'All')}${seg('open', 'Open')}${seg('closed', 'Closed')}</div>
+    <h4>Maker</h4><div class="wrap" id="mkWrap">${makers.map(mk => `<button class="chip" data-mk="${esc(mk)}" aria-pressed="${S.makers.has(mk)}">${mkLogo(mk)}${esc(mk)}${openMk.has(mk) ? '<span style="margin-left:6px;font-size:11px;font-weight:500;opacity:.6">open</span>' : ''}</button>`).join('')}</div><button id="mkMore" hidden style="margin-top:10px;background:none;border:0;padding:4px 0;color:var(--rose);font-size:14px;font-weight:600">See all</button>
     ${lang && S.weights === 'open' ? `<h4>Model size</h4><div class="wrap">${CAPS.map(([l], k) => `<button class="chip" data-fcap="${k}" aria-pressed="${S.sizeCap === k}">${l}</button>`).join('')}</div>` : ''}
     ${lang ? `<h4>Effort level</h4><div class="wrap">${EFFORTS.map(([k, l]) => `<button class="chip" data-ef="${k}" aria-pressed="${S.effort === k}">${l}</button>`).join('')}</div>` : ''}
     <label class="sw"><span>Only models on the ${lang && S.axis === 'time' ? 'time' : 'price'} frontier</span><input type="checkbox" id="fPar" ${S.pareto ? 'checked' : ''}></label>
@@ -588,6 +609,7 @@ document.addEventListener('click', e => {
   if (t.id === 'bSearch') return openSearch();
   if (t.id === 'bBell') return openLog();
   if (t.id === 'bFilt') return openFilters();
+  if (t.id === 'mkMore'){ mkAll = !mkAll; return clampMakers(); }
   if (t.id === 'shBack') return closeSheet();
   if (t.id === 'reset'){ S.zoom = null; return drawScatter(filtered()); }
   if (t.id === 'bPick') return openPicker();
@@ -610,7 +632,7 @@ document.addEventListener('click', e => {
     if (t.id === 'bCmpX'){ top.st.cmp = null; return paintSheet(); }
   }
   if (t.dataset.mk){ S.makers.has(t.dataset.mk) ? S.makers.delete(t.dataset.mk) : S.makers.add(t.dataset.mk); S.zoom = null; return refresh(); }
-  if (t.dataset.w){ S.weights = t.dataset.w; if (S.weights !== 'open') S.sizeCap = 3; S.zoom = null; return refresh(); }
+  if (t.dataset.w){ S.weights = t.dataset.w; if (S.weights !== 'open') S.sizeCap = 3; const fit = weightMakers(); [...S.makers].forEach(mk => { if (!fit.has(mk)) S.makers.delete(mk); }); S.zoom = null; return refresh(); }
   if (t.dataset.fcap != null){ S.sizeCap = +t.dataset.fcap; S.zoom = null; return refresh(); }
   if (t.dataset.ef){ S.effort = t.dataset.ef; S.zoom = null; return refresh(); }
   if (t.id === 'fReset'){ S.makers.clear(); S.weights = 'all'; S.sizeCap = 3; S.effort = 'default'; S.pareto = false; S.onlyMy = false; S.hidden.clear(); S.zoom = null; return refresh(); }
