@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1219l';
+const APP_V = '1219m';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -311,17 +311,22 @@ function render(){
   // Once the last star is gone the chart shows its empty state at once, while the lists below still hold the Undo rows.
   const noStars = S.onlyMy && !starredHere();
   if (noStars){ h2 = 'No starred models yet'; sub = ''; }
+  // When a size stop has no scored models yet, the "Not scored yet" list comes straight under the headline
+  // instead of an empty chart and four empty rankings.
+  const uHtml = emptyStar ? '' : unscoredHtml();
+  const onlyU = lang && S.weights === 'open' && !S.onlyMy && !lrows.length && !!uHtml;
+  if (onlyU){ h2 = 'No scored models this small yet'; sub = ''; }
   $('#main').innerHTML = `
     <section class="hero"><h2>${h2}</h2>${sub ? `<p>${sub}</p>` : ''}
       <div class="stamp"><i></i>Updated ${esc(updatedLabel())}</div></section>
-    <section class="card scard">
+    ${onlyU ? uHtml : ''}<section class="card scard"${onlyU ? ' hidden' : ''}>
       <div class="ch"><h3>${yName} vs ${lang && S.axis === 'time' ? 'time' : 'price'}</h3>${effTog}${xTog}</div>
       <div class="chart" id="chart"><svg id="sc" role="img" aria-label="${esc(yName)} against ${lang && S.axis === 'time' ? 'time per task' : 'price'}, log scale"></svg>
         <div class="tip" id="tip"></div><button class="chip reset" id="reset">Reset</button>${noStars ? `<div class="cempty"><div class="cebox"><p>${lang ? 'Star a model to add it to this page</p><p class="cor">OR' : 'Star a model to add it to this page'}</p>${lang ? `<div class="pkrow"><button class="chip pickbtn" id="bPicks">Start with editorial picks</button></div>` : ''}</div></div>` : ''}</div>
       <p class="hint"${noStars ? ' hidden' : ''}>Drag to read a dot, pinch to zoom, tap a dot for its card.${lang ? '' : ' Generation time isn’t published for these models, so only price is plotted.'}</p>
     </section>
-    ${emptyStar ? '' : sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows.filter(r => S.pareto || !r.extra), k, title, get, sort, fmt, picker, i)).join('')}
-    ${emptyStar ? '' : unscoredHtml()}
+    ${emptyStar || onlyU ? '' : sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows.filter(r => S.pareto || !r.extra), k, title, get, sort, fmt, picker, i)).join('')}
+    ${onlyU ? '' : uHtml}
     <footer>Numbers from <a href="${esc(D.source.url)}">${esc(D.source.name)}</a>, updated ${esc(updatedLabel())}. ${lang ? esc(D.notes.language) : 'Prices are each maker’s API list price.'} Colours show each maker; larger dots and the dashed line mark the price frontier: no other model is both cheaper and higher scoring.</footer>`;
   fitHero(); glideNext = true; drawScatter(rows); placeXThumb();
 }
