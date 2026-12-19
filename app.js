@@ -1,5 +1,16 @@
 {
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
+// A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
+// version of this script, reload once so the newest code runs.
+const APP_V = '1219k';
+const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
+  const m = t.match(/app\.js\?v=([\w-]+)/);
+  if (!m || m[1] === APP_V) return;
+  try{ if (sessionStorage.getItem('lb.reloadedFor') === m[1]) return; sessionStorage.setItem('lb.reloadedFor', m[1]); }catch(e){}
+  location.reload();
+}).catch(() => {});
+setTimeout(checkFresh, 1500);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkFresh(); });
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ORDER = ['non-reasoning','minimal','low','medium','high','xhigh','max','default'];
@@ -347,7 +358,7 @@ function barSection(rows, k, title, get, sort, fmt, picker, i){
   const rowHtml = (r, sub) => {
       const v = get(r), w = Math.max(2, (v - lo) / (max - lo) * 100);
       const nm = sub ? `<span class="nm">${esc(ELAB[r.eff] || r.eff)}</span>` : `<span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>`;
-      return `<button class="row${sub ? ' sub' : ''}${r.front ? ' fr' : ''}${unstar ? ' st' : ''}${pend(r) ? ' pend' : ''}" data-open="${esc(r.id)}"${r.eff ? ` data-oeff="${esc(r.eff)}"` : ''}>${nm}
+      return `<button${sub ? ` aria-label="${esc(r.name)}, ${esc(ELAB[r.eff] || r.eff)}: ${esc(fmt(v))}"` : ''} class="row${sub ? ' sub' : ''}${r.front ? ' fr' : ''}${unstar ? ' st' : ''}${pend(r) ? ' pend' : ''}" data-open="${esc(r.id)}"${r.eff ? ` data-oeff="${esc(r.eff)}"` : ''}>${nm}
         <span class="v">${esc(fmt(v))}${k === 'cost' && r.costEst ? '<small>est.</small>' : ''}</span>${usBtn(r)}<span class="tr"><i style="width:${w.toFixed(1)}%;background:${mc(r.maker)}"></i></span></button>`;
   };
   // Back-to-back rows of one model at different effort levels share one name line; each level keeps its own row and value.
