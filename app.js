@@ -444,8 +444,10 @@ function drawScatter(rows){
     let done = false;
     for (const dd of [10, 20, 32, 46]){
       const q = dd * .75;
-      const cand = [[x + dd, y + 4, 'start'], [x - dd, y + 4, 'end'], [x, y - dd - 4, 'middle'], [x, y + dd + 11, 'middle'],
+      let cand = [[x + dd, y + 4, 'start'], [x - dd, y + 4, 'end'], [x, y - dd - 4, 'middle'], [x, y + dd + 11, 'middle'],
         [x + q, y - q - 2, 'start'], [x - q, y - q - 2, 'end'], [x + q, y + q + 10, 'start'], [x - q, y + q + 10, 'end']];
+      // The best value label sits to the left of its dot first; the right side is often cramped by the curve's next dots.
+      if (role === 'Best value') cand = [cand[1], cand[5], cand[7], cand[0], cand[2], cand[3], cand[4], cand[6]];
       for (const [ax, ay, an] of cand){
         const bx0 = an === 'end' ? ax - w : an === 'middle' ? ax - w / 2 : ax, bx = [bx0, ay - 11, bx0 + w, ay + 3];
         if (bx[0] < M.l + 2 || bx[2] > W - M.r - 2 || bx[1] < M.t - 4 || bx[3] > H - M.b) continue;
