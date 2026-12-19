@@ -74,6 +74,8 @@ function langRows(){
     else if (S.effort === 'max') effs = [m.efforts[0]];
     else if (S.effort === 'all') effs = m.efforts.slice();
     else effs = m.efforts.filter(e => e.e === S.effort);
+    // effort levels starred one by one from search always show on Starred, whatever the effort filter
+    if (S.onlyMy) for (const e of m.efforts) if (!effs.includes(e) && S.my.has('language:' + m.id + '|' + e.e)) effs.push(e);
     for (const e of effs){
       if (e.ii == null) continue;
       out.push({key: m.id + '|' + e.e, id: m.id, name: m.name, eff: e.e, score: e.ii, cost: e.cost, costEst: e.costEst,
@@ -100,7 +102,7 @@ function filtered(){
   if (S.weights === 'closed') rows = rows.filter(r => r.open === false);
   if (S.weights === 'open' && S.type === 'language' && S.sizeCap < 3) rows = rows.filter(r => r.params != null && r.params <= CAPS[S.sizeCap][1]);
   rows = rows.filter(r => !S.hidden.has(S.type + ':' + r.id));
-  if (S.onlyMy) rows = rows.filter(r => S.my.has(S.type + ':' + r.id));
+  if (S.onlyMy) rows = rows.filter(r => S.my.has(S.type + ':' + r.id) || S.my.has(S.type + ':' + r.key));
   const fr = new Set(frontierOf(rows).map(r => r.key));
   for (const r of rows) r.front = fr.has(r.key);
   if (S.pareto) rows = rows.filter(r => r.front);
@@ -187,7 +189,7 @@ function renderHeader(){
 // Each pick is the best at something, worked out from the data so it stays fresh as models land:
 // the flagship of each of the four top labs (skipping any priced over twice the going rate of the top ten),
 // the best open-weights model, the best open models that fit one GPU (up to 40B in total, and the fastest of those at up to 4B active),
-// and the best open model at an eighth of the top flagship's cost per task.
+// and the best open and best closed model at an eighth of the top flagship's cost per task.
 function editorialPicks(){
   if (S.type !== 'language') return new Map();
   const L = D.language.map(m => {
@@ -209,14 +211,15 @@ function editorialPicks(){
   const topFlag = [...out.keys()].map(id => L.find(x => x.id === id)).filter(x => x && x.cost > 0).sort(byScore)[0];
   const cheapCap = topFlag ? topFlag.cost / 8 : 1;
   add(open.find(x => x.cost > 0 && x.cost <= cheapCap), 'Best cheap');
+  add(L.filter(x => x.open === false).sort(byScore).find(x => x.cost > 0 && x.cost <= cheapCap), 'Best cheap closed');
   return out;
 }
 let PICKS = new Map();
 const STAR_GROUPS = [
   ['Flagships', l => !!l && / flagship$/.test(l), "Each top lab's best model at a normal price."],
   ['Best open', l => l === 'Best open weights', 'The best model with public weights.'],
-  ['Best local', l => !!l && /^Best up to /.test(l), 'The best open models that run locally on a single GPU.'],
-  ['Cheap', l => l === 'Best cheap', "The best open model at an eighth of the top flagship's price."],
+  ['Runs locally', l => !!l && /^Best up to /.test(l), 'The best open models that run locally on a single GPU.'],
+  ['Cheap', l => l === 'Best cheap' || l === 'Best cheap closed', "The best open and best closed model at an eighth of the top flagship's price."],
   ['Your stars', l => !l, '']
 ];
 // Info tips on the Starred group headers: tap the icon to open, tap anywhere else to close.
@@ -318,8 +321,9 @@ function barSection(rows, k, title, get, sort, fmt, picker, i){
   const effTag = r => r.eff && r.eff !== 'default' ? `<small>${ELAB[r.eff]}</small>` : '';
   // On the Starred view the main ranking gets a filled star on each row; tapping it unstars the model.
   const unstar = S.onlyMy && k === 'score';
-  const pend = r => S.onlyMy && PEND.has(S.type + ':' + r.id);
-  const usBtn = r => unstar && pend(r) ? `<span class="und" role="button" data-undo="${esc(S.type + ':' + r.id)}" aria-label="Undo unstar ${esc(r.name)}">Undo<span class="cd">${pendLeft(S.type + ':' + r.id)}s</span></span>` : unstar ? `<span class="us" role="button" data-unstar="${esc(S.type + ':' + r.id)}" aria-label="Unstar ${esc(r.name)}" title="Unstar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></span>` : '';
+  const sk = r => { const a = S.type + ':' + r.key; return r.key !== r.id && (S.my.has(a) || PEND.has(a)) ? a : S.type + ':' + r.id; };
+  const pend = r => S.onlyMy && PEND.has(sk(r));
+  const usBtn = r => unstar && pend(r) ? `<span class="und" role="button" data-undo="${esc(sk(r))}" aria-label="Undo unstar ${esc(r.name)}">Undo<span class="cd">${pendLeft(sk(r))}s</span></span>` : unstar ? `<span class="us" role="button" data-unstar="${esc(sk(r))}" aria-label="Unstar ${esc(r.name)}" title="Unstar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></span>` : '';
   const rowHtml = r => {
       const v = get(r), w = Math.max(2, (v - lo) / (max - lo) * 100);
       return `<button class="row${r.front ? ' fr' : ''}${unstar ? ' st' : ''}${pend(r) ? ' pend' : ''}" data-open="${esc(r.id)}"><span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>
@@ -736,11 +740,11 @@ function pickerFor(m, st){
 // search
 function openSearch(){
   const lang = S.type === 'language';
-  const list = lang ? D.language.map(m => ({id: m.id, name: m.name, maker: m.maker, s: (m.efforts.find(e => e.e === m.def) || m.efforts[0]).ii, rel: m.released}))
+  const list = lang ? D.language.map(m => ({id: m.id, name: m.name, maker: m.maker, s: (m.efforts.find(e => e.e === m.def) || m.efforts[0]).ii, rel: m.released, def: m.def, effs: m.efforts.length > 1 ? [...m.efforts].sort(effSort).reverse() : []}))
     : [...new Map(SUBS[S.type].flatMap(([k]) => D[S.type][k] || []).map(r => [r.id, r])).values()].map(r => ({id: r.id, name: r.name, maker: r.maker, s: r.elo}));
   list.sort((a, b) => (b.s ?? 0) - (a.s ?? 0));
   const draw = q => list.filter(x => !q || (x.name + ' ' + x.maker).toLowerCase().includes(q)).slice(0, 80)
-    .map(x => { const k = S.type + ':' + x.id, on = S.my.has(k); return `<div class="lir"><button class="li" data-open="${esc(x.id)}">${mkLogo(x.maker)}<span class="t">${esc(x.name)}${isNew(x.rel) ? '<span class="newdot"></span>' : ''}<small>${esc(x.maker)}</small></span><span class="s">${x.s ?? '–'}</span></button><button class="ib star" data-sstar="${esc(k)}" aria-pressed="${on}" aria-label="${on ? 'Remove from' : 'Add to'} My models: ${esc(x.name)}"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button></div>`; }).join('') || '<div class="empty">No model by that name.</div>';
+    .map(x => { const k = S.type + ':' + x.id, on = S.my.has(k); return `<div class="lir"><button class="li" data-open="${esc(x.id)}">${mkLogo(x.maker)}<span class="t">${esc(x.name)}${isNew(x.rel) ? '<span class="newdot"></span>' : ''}<small>${esc(x.maker)}</small></span><span class="s">${x.s ?? '–'}</span></button><button class="ib star" data-sstar="${esc(k)}" aria-pressed="${on}" aria-label="${on ? 'Remove from' : 'Add to'} My models: ${esc(x.name)}"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button></div>` + (x.effs || []).map(e => { const ek = k + '|' + e.e, eon = S.my.has(ek), el = e.e === 'non-reasoning' ? 'Non-reasoning' : ELAB[e.e] + ' effort'; return `<div class="lir sub"><button class="li" data-open="${esc(x.id)}" data-oeff="${esc(e.e)}"><span class="t">${el}${e.e === x.def ? '<small>default</small>' : ''}</span><span class="s">${e.ii ?? '–'}</span></button><button class="ib star" data-sstar="${esc(ek)}" aria-pressed="${eon}" aria-label="${eon ? 'Remove from' : 'Add to'} My models: ${esc(x.name)}, ${el}"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button></div>`; }).join(''); }).join('') || '<div class="empty">No model by that name.</div>';
   sheet('Search ' + $('#type').selectedOptions[0].text.toLowerCase() + ' models', `<input class="search" id="q" type="search" placeholder="Model or maker" autocomplete="off" enterkeyhint="search"><div id="ql">${draw('')}</div>`);
   const q = $('#q'); q.focus();
   q.addEventListener('input', () => { $('#ql').innerHTML = draw(q.value.trim().toLowerCase()); });
@@ -829,7 +833,7 @@ document.addEventListener('click', e => {
   if (t.dataset.open){
     // from changelog/search sheets: replace them with the model page
     if (top && !top.m) stack.pop();
-    return openModel(t.dataset.open);
+    return openModel(t.dataset.open, t.dataset.oeff);
   }
   if (top && top.m){
     if (t.dataset.eff){ top.st.eff = t.dataset.eff; return paintSheet(); }
