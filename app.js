@@ -495,7 +495,8 @@ function nearestX(px, py){
 }
 let snapKey = null;
 function showScrub(px, py){
-  const r = nearestX(px, py);
+  // a finger right on a dot picks that dot; anywhere else the crosshair follows the finger left to right
+  const r = nearest(px, py, 24) || nearestX(px, py);
   if (!r) return;
   const x = SC.X(xOf(r)), y = SC.Y(r.score);
   const xh = $('#xh'); xh.style.display = '';
