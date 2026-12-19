@@ -631,6 +631,7 @@ function paintSheet(){
   if (top.m && S.type === 'language') drawEffortChart(top.m, top.st);
   if (top.m) fitKpis();
   if (top.peek) setPeek();
+  if (top.m) syncChartFocus(top);
   clampMakers();
   const ws = $('#wSeg');
   if (ws) requestAnimationFrame(() => requestAnimationFrame(() => ws.style.setProperty('--i', ws.dataset.to)));
@@ -676,6 +677,15 @@ function fitKpis(){
       while (el.scrollWidth > k.clientWidth - 14 && f > min){ f -= 0.5; el.style.fontSize = f + 'px'; }
     }
   });
+}
+// A card opened from the chart keeps its dot in focus: picking another effort level on the card moves the crosshair
+// to that level's dot when the chart plots it, and leaves it where it is when it doesn't.
+function syncChartFocus(top){
+  if (!SC || !snapKey || S.type !== 'language' || !snapKey.startsWith(top.m.id + '|')) return;
+  const k = top.m.id + '|' + top.st.eff;
+  if (k === snapKey) return;
+  const r = SC.pts.find(p => p.key === k && SC.inView(p));
+  if (r) showScrub(0, 0, r);
 }
 const cardUp = () => { const t = stack[stack.length - 1]; return !!(t && t.m && t.peek); };
 // With a card up the page behind stays usable: a tap on a model swaps the card, a tap anywhere else closes it first.
