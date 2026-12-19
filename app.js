@@ -101,15 +101,16 @@ function filtered(){
   if (S.pareto) rows = rows.filter(r => r.front);
   return rows;
 }
-// Preset chips are shortcuts that set Filters; a chip shows on only while Filters match it exactly.
+// Preset chips are shortcuts that set Filters; a chip stays on while its own filter is on, even with others added.
 const PRESETS = {
   frontier: {weights:'all', pareto:true, onlyMy:false},
   open: {weights:'open', pareto:false, onlyMy:false},
   my: {weights:'all', pareto:false, onlyMy:true}
 };
 function activePreset(){
-  if (S.makers.size) return null;
-  for (const [k, p] of Object.entries(PRESETS)) if (S.weights === p.weights && S.pareto === p.pareto && S.onlyMy === p.onlyMy) return k;
+  if (S.onlyMy) return 'my';
+  if (S.weights === 'open') return 'open';
+  if (S.pareto && S.weights === 'all') return 'frontier';
   return null;
 }
 function applyPreset(k){
@@ -182,7 +183,7 @@ function render(){
     const near = fr.filter(r => r.score >= top.score - (lang ? 8 : 40)).sort((a, b) => xOf(a) - xOf(b))[0];
     if (near && near.key !== top.key){
       const xv = lang && S.axis === 'time' ? mins(near.time) + ' a task' : money(near.cost) + (lang ? ' a task' : ' ' + UNIT[S.type]);
-      sub = `${esc(near.name)}${near.eff && near.eff !== 'default' ? ' (' + ELAB[near.eff] + ')' : ''} gets within ${top.score - near.score} points for ${xv}.`;
+      sub = `${esc(near.name)}${near.eff && near.eff !== 'default' ? ' (' + ELAB[near.eff] + ')' : ''} is within ${top.score - near.score} points for ${xv}.`;
     } else sub = 'It is also on the price frontier.';
   }
   const effNote = lang ? (S.effort === 'default' ? 'at API default effort' : S.effort === 'all' ? 'at every effort level' : 'at ' + EFFORTS.find(e => e[0] === S.effort)[1] + ' effort') : '';
@@ -209,8 +210,19 @@ function render(){
     </section>
     ${sections.map(([k, title, get, sort, fmt, picker], i) => barSection(rows, k, title, get, sort, fmt, picker, i)).join('')}
     <footer>Numbers from <a href="${esc(D.source.url)}">${esc(D.source.name)}</a>, updated ${esc(updatedLabel())}. ${lang ? esc(D.notes.language) : 'Prices are each maker’s API list price.'} Colours show each maker; larger dots and the dashed line mark the price frontier: no other model is both cheaper and higher scoring.</footer>`;
-  glideNext = true; drawScatter(rows); placeXThumb();
+  fitHero(); glideNext = true; drawScatter(rows); placeXThumb();
 }
+// The line under the headline stays on one row, shrinking its text to the screen width (wrapping only if it would get too small).
+function fitHero(){
+  const p = document.querySelector('.hero p'); if (!p) return;
+  p.style.fontSize = ''; p.style.whiteSpace = 'nowrap';
+  const w = p.clientWidth, sw = p.scrollWidth;
+  if (!w || sw <= w) return;
+  const fs = parseFloat(getComputedStyle(p).fontSize) * w / sw;
+  if (fs >= 11) p.style.fontSize = (Math.floor(fs * 10) / 10) + 'px'; else p.style.whiteSpace = '';
+}
+addEventListener('resize', fitHero);
+document.fonts && document.fonts.ready.then(fitHero);
 function barSection(rows, k, title, get, sort, fmt, picker, i){
   const list = rows.filter(r => get(r) != null && !(k === 'cost' && get(r) <= 0)).sort(sort);
   const max = Math.max(...list.map(get), 0) || 1;
