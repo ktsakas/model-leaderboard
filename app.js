@@ -422,6 +422,7 @@ function drawScatter(rows){
   // The crosshair sits under the dots, so the selected dot is drawn in front of its two lines.
   svg.innerHTML = `<defs>${clip}</defs>${g}<g id="xh" style="display:none"><line id="xv" class="grid" stroke="var(--rose)"/><line id="xhz" class="grid" stroke="var(--rose)"/><circle id="xc" r="9" fill="none" stroke="var(--ink)" stroke-width="2"/></g><g clip-path="url(#cp)">${dots}${labs}</g>`;
   SC = {pts: pts.concat(vpts.filter(v => !pts.some(r => r.key === v.key))), X, Y, d, base, W, H, M, inView};
+  snapKey = null;
   glideDots(svg, fr.map(r => [r.key, X(xOf(r)), Y(r.score)]));
 }
 // The Price / Time highlight slides from the last axis to the new one (the toggle is rebuilt on each render).
@@ -494,9 +495,9 @@ function nearestX(px, py){
   return best;
 }
 let snapKey = null;
-function showScrub(px, py){
+function showScrub(px, py, at){
   // a finger right on a dot picks that dot; anywhere else the crosshair follows the finger left to right
-  const r = nearest(px, py, 24) || nearestX(px, py);
+  const r = at || nearest(px, py, 24) || nearestX(px, py);
   if (!r) return;
   const x = SC.X(xOf(r)), y = SC.Y(r.score);
   const xh = $('#xh'); xh.style.display = '';
@@ -506,6 +507,7 @@ function showScrub(px, py){
   c.style.display = 'none';
   if (snapKey !== r.key){ snapKey = r.key; focusDot(r.key); try{ navigator.vibrate && navigator.vibrate(6); }catch(e){} }
   const tip = $('#tip'); const lang = S.type === 'language';
+  if (at){ tip.style.display = 'none'; return r; } // a tapped dot shows its card instead of the readout
   tip.innerHTML = `<b>${esc(r.name)}${r.eff && r.eff !== 'default' ? ' · ' + ELAB[r.eff] : ''}</b>${lang ? 'Index' : 'Elo'} ${r.score}<br>` +
     (lang ? `${money(r.cost)}${r.costEst ? ' est.' : ''} a task · ${mins(r.time)}<br><span>${mkDot(r.maker)}${esc(r.maker)}${r.tok != null ? ' · ' + toks(r.tok) + ' tokens' : ''}</span>`
           : `${money(r.cost)} ${UNIT[S.type]}<br><span>${mkDot(r.maker)}${esc(r.maker)}</span>`);
@@ -580,7 +582,7 @@ function bindChart(){
   }, {passive: false});
   const end = e => {
     if (pinch){ if (e.touches.length < 2) pinch = null; return; }
-    if (t0 && !moved && Date.now() - tStart < 300){ const r = nearest(t0[0], t0[1], 28); if (r){ e.preventDefault(); hideScrub(); active = false; t0 = null; openModel(r.id, r.eff, true); return; } }
+    if (t0 && !moved && Date.now() - tStart < 300){ const r = nearest(t0[0], t0[1], 28); if (r){ e.preventDefault(); active = false; t0 = null; showScrub(0, 0, r); openModel(r.id, r.eff, true, true); return; } }
     if (t0 && !moved && Date.now() - tStart < 300 && cardUp()) closeSheet();
     if (active) hideScrub();
     active = false; t0 = null;
@@ -592,7 +594,7 @@ function bindChart(){
   box.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideScrub(); }, true);
   box.addEventListener('click', e => {
     if (!e.target.closest('#chart svg') || matchMedia('(pointer:coarse)').matches) return;
-    const b = $('#chart').getBoundingClientRect(); const r = nearest(e.clientX - b.left, e.clientY - b.top, 28); if (r) openModel(r.id, r.eff, true); else if (cardUp()) closeSheet();
+    const b = $('#chart').getBoundingClientRect(); const r = nearest(e.clientX - b.left, e.clientY - b.top, 28); if (r){ showScrub(0, 0, r); openModel(r.id, r.eff, true, true); } else if (cardUp()) closeSheet();
   });
   box.addEventListener('wheel', e => {
     if (!e.target.closest('#chart svg') || !SC) return;
@@ -730,7 +732,8 @@ function findMedia(id){
   for (const [k] of SUBS[S.type]){ const r = (D[S.type][k] || []).find(x => x.id === id); if (r) return r; }
   return null;
 }
-function openModel(id, eff, peek){
+function openModel(id, eff, peek, fromChart){
+  if (!fromChart) hideScrub();
   const lang = S.type === 'language';
   const m = lang ? D.language.find(x => x.id === id) : findMedia(id);
   if (!m) return;
