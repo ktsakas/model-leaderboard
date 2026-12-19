@@ -151,6 +151,14 @@ footer a{color:var(--mute)}
 .scrim.on{opacity:1;pointer-events:auto}
 .sheet{position:fixed;left:0;right:0;bottom:0;top:0;z-index:50;background:var(--bg);transform:translateY(100%);transition:transform .25s ease;display:flex;flex-direction:column;max-width:860px;margin:0 auto}
 .sheet.on{transform:none}
+.sheet::before{content:"";position:absolute;top:calc(var(--safe-t) + 5px);z-index:1;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line);opacity:0;transition:opacity .2s}
+.sheet.on.peek{transform:translateY(calc(100% - var(--peek, 320px)));border-radius:18px 18px 0 0;box-shadow:0 -8px 30px #0008}
+.sheet.peek::before,.sheet.model::before{opacity:1}.sheet.peek::before{top:6px}
+.sheet.model #shBack{display:none}.sheet.model .sh{min-height:44px;padding-left:16px;padding-right:16px;padding-top:calc(var(--safe-t) + 14px)}.sheet.model.peek .sh{padding-top:14px}
+.m-head .trow{display:flex;align-items:center;gap:6px}.m-head .trow h2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m-head .trow .star{flex:none;margin-right:-10px}
+.sheet.peek .sh{padding-top:14px;border-bottom-color:transparent}
+.sheet.peek .sb{overflow:hidden}
+.scrim.peek{background:transparent}
 .sh{display:flex;align-items:center;gap:6px;padding:calc(var(--safe-t) + 8px) 8px 8px;border-bottom:1px solid var(--line)}
 .sh h3{margin:0;font-size:17px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb{overflow-y:auto;padding:14px 16px calc(28px + var(--safe-b));flex:1;-webkit-overflow-scrolling:touch}
@@ -183,9 +191,9 @@ footer a{color:var(--mute)}
 .eff-h b{color:var(--ink);font-size:15px;font-weight:600}
 .eslide{position:relative;height:44px;padding:0 28px;display:flex;align-items:center;touch-action:none;cursor:pointer;border-radius:999px}
 .et{position:relative;flex:1;height:6px;border-radius:3px;background:var(--card2)}
-.ef{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--rose);transition:width .18s ease}
+.ef{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--ac,var(--rose));transition:width .18s ease}
 .es{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:var(--dusk);transform:translate(-50%,-50%)}
-.es.on{background:#111214;box-shadow:0 0 0 2px var(--rose)}
+.es.on{background:#111214;box-shadow:0 0 0 2px var(--ac,var(--rose))}
 .eth{position:absolute;top:50%;width:26px;height:26px;border-radius:50%;background:var(--ink);box-shadow:0 2px 8px #0008;transform:translate(-50%,-50%);transition:left .18s ease}
 .el{position:relative;height:28px;margin:0 28px}
 .el button{position:absolute;top:0;transform:translateX(-50%);border:0;background:none;padding:2px;font-size:12px;color:var(--faint);white-space:nowrap}

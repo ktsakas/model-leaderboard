@@ -579,7 +579,7 @@ function bindChart(){
   }, {passive: false});
   const end = e => {
     if (pinch){ if (e.touches.length < 2) pinch = null; return; }
-    if (t0 && !moved && Date.now() - tStart < 300){ const r = nearest(t0[0], t0[1], 28); if (r){ e.preventDefault(); hideScrub(); active = false; t0 = null; openModel(r.id); return; } }
+    if (t0 && !moved && Date.now() - tStart < 300){ const r = nearest(t0[0], t0[1], 28); if (r){ e.preventDefault(); hideScrub(); active = false; t0 = null; openModel(r.id, r.eff, true); return; } }
     if (active) hideScrub();
     active = false; t0 = null;
   };
@@ -590,7 +590,7 @@ function bindChart(){
   box.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideScrub(); }, true);
   box.addEventListener('click', e => {
     if (!e.target.closest('#chart svg') || matchMedia('(pointer:coarse)').matches) return;
-    const b = $('#chart').getBoundingClientRect(); const r = nearest(e.clientX - b.left, e.clientY - b.top, 28); if (r) openModel(r.id);
+    const b = $('#chart').getBoundingClientRect(); const r = nearest(e.clientX - b.left, e.clientY - b.top, 28); if (r) openModel(r.id, r.eff, true);
   });
   box.addEventListener('wheel', e => {
     if (!e.target.closest('#chart svg') || !SC) return;
@@ -607,13 +607,17 @@ function sheet(title, html, onBack, extra = ''){
 }
 function paintSheet(){
   const top = stack[stack.length - 1];
-  if (!top){ $('#sheet').classList.remove('on'); $('#scrim').classList.remove('on'); return; }
+  const sh = $('#sheet'), sc = $('#scrim');
+  sh.style.transform = ''; sh.style.transition = '';
+  if (!top){ sh.classList.remove('on', 'peek', 'model'); sc.classList.remove('on', 'peek'); return; }
+  sh.classList.toggle('peek', !!top.peek); sc.classList.toggle('peek', !!top.peek); sh.classList.toggle('model', !!top.m);
   $('#shT').textContent = top.title;
   $('#shX').innerHTML = top.extra || '';
   $('#shB').innerHTML = typeof top.html === 'function' ? top.html() : top.html;
   $('#shB').scrollTop = 0;
   $('#sheet').classList.add('on'); $('#scrim').classList.add('on');
   if (top.m && S.type === 'language') drawEffortChart(top.m, top.st);
+  if (top.peek) setPeek();
   clampMakers();
   const ws = $('#wSeg');
   if (ws) requestAnimationFrame(() => requestAnimationFrame(() => ws.style.setProperty('--i', ws.dataset.to)));
@@ -646,6 +650,57 @@ function syncTitle(){
   t.setAttribute('aria-hidden', gone ? 'false' : 'true');
 }
 $('#shB').addEventListener('scroll', syncTitle, {passive: true});
+// A model opened from a chart dot comes up as a card: only its name and headline numbers show. Drag it up for the
+// whole page, drag it down (or tap outside it) to close; from the whole page, a pull down goes back to the card.
+function setPeek(){
+  const sh = $('#sheet'), k = $('#shB .kpis');
+  const h = k ? k.getBoundingClientRect().bottom - sh.getBoundingClientRect().top + 16 : 320;
+  sh.style.setProperty('--peek', Math.min(h, sh.offsetHeight - 40) + 'px');
+}
+function expandSheet(){ const top = stack[stack.length - 1]; if (!top || !top.peek) return; top.peek = false; $('#sheet').classList.remove('peek'); $('#scrim').classList.remove('peek'); $('#shB').scrollTop = 0; }
+function peekSheet(){ const top = stack[stack.length - 1]; if (!top || !top.m) return closeSheet(); top.peek = true; $('#shB').scrollTop = 0; $('#sheet').classList.add('peek'); $('#scrim').classList.add('peek'); setPeek(); }
+(function bindSheetDrag(){
+  const sh = $('#sheet'), sb = $('#shB');
+  let y0 = 0, x0 = 0, dy = 0, drag = false, decided = false, ok = false, base = 0, fromCard = false;
+  sh.addEventListener('touchstart', e => {
+    const top = stack[stack.length - 1];
+    if (!top || e.touches.length !== 1 || e.target.closest('.eslide, #effc, input')){ ok = false; return; }
+    fromCard = !!top.peek;
+    ok = fromCard || !!top.m && (!!e.target.closest('.sh') || sb.scrollTop <= 0);
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; drag = false; decided = false;
+    base = fromCard ? sh.offsetHeight - parseFloat(getComputedStyle(sh).getPropertyValue('--peek')) : 0;
+  }, {passive: true});
+  sh.addEventListener('touchmove', e => {
+    if (!ok) return;
+    const y = e.touches[0].clientY, x = e.touches[0].clientX;
+    dy = y - y0;
+    if (!decided){
+      if (Math.abs(dy) < 6 && Math.abs(x - x0) < 6) return;
+      decided = true;
+      drag = Math.abs(dy) > Math.abs(x - x0) && (fromCard || dy > 0 && (sb.scrollTop <= 0 || e.target.closest('.sh')));
+      if (!drag){ ok = false; return; }
+      sh.style.transition = 'none';
+    }
+    e.preventDefault();
+    sh.style.transform = `translateY(${Math.max(0, base + dy)}px)`;
+  }, {passive: false});
+  const end = () => {
+    if (!ok || !drag){ ok = false; return; }
+    ok = false; drag = false;
+    sh.style.transition = ''; sh.style.transform = '';
+    const H = sh.offsetHeight, pk = parseFloat(getComputedStyle(sh).getPropertyValue('--peek')) || 320;
+    if (fromCard){
+      if (dy < -50) expandSheet();
+      else if (dy > pk * 0.3) closeSheet();
+    } else {
+      if (dy > H * 0.55) closeSheet();
+      else if (dy > 90) peekSheet();
+    }
+  };
+  sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', end);
+  // a tap on the card's name or numbers opens the whole page too
+  sh.addEventListener('click', e => { if (sh.classList.contains('peek') && !e.target.closest('button') && e.target.closest('.m-head, .kpis, .sh h3')) expandSheet(); });
+})();
 function closeSheet(){ const t = stack.pop(); t && t.onBack && t.onBack(); paintSheet(); if (!stack.length) render(); }
 function closeAll(){ stack.length = 0; paintSheet(); render(); }
 
@@ -654,23 +709,24 @@ function findMedia(id){
   for (const [k] of SUBS[S.type]){ const r = (D[S.type][k] || []).find(x => x.id === id); if (r) return r; }
   return null;
 }
-function openModel(id, eff){
+function openModel(id, eff, peek){
   const lang = S.type === 'language';
   const m = lang ? D.language.find(x => x.id === id) : findMedia(id);
   if (!m) return;
   const st = {eff: eff || (lang ? m.def : null), cmp: null};
   const key = S.type + ':' + id;
   const entry = {title: m.name, html: () => lang ? langPage(m, st) : mediaPage(m, st),
-    extra: `<button class="ib star" id="star" aria-pressed="${S.my.has(key)}" aria-label="Add to My models"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button>`,
-    st, m, key};
+    extra: '', st, m, key, peek: !!peek};
   stack.push(entry); paintSheet();
 }
+// Model page title row: name on one line, star at its right end.
+const titleRow = (m, inner) => { const key = S.type + ':' + m.id; return `<div class="trow"><h2>${inner}</h2><button class="ib star" id="star" aria-pressed="${S.my.has(key)}" aria-label="Add to My models"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button></div>`; };
 function effSlider(m, effs, e){
   const n = effs.length;
   if (n < 2) return `<div class="efx">${effs.map(x => `<button class="chip" data-eff="${x.e}" aria-pressed="true">${ELAB[x.e]}${x.e === m.def ? ' · default' : ''}</button>`).join('')}</div>`;
   const idx = Math.max(0, effs.findIndex(x => x.e === e.e)), pct = i => i / (n - 1) * 100;
   const nm = ELAB[e.e] + (e.e === m.def ? ' · default' : '');
-  return `<div class="eff"><div class="eff-h"><span>Effort</span><b id="effName">${nm}</b></div>
+  return `<div class="eff" style="--ac:${mc(m.maker)}"><div class="eff-h"><span>Effort</span><b id="effName">${nm}</b></div>
     <div class="eslide" id="eslide" role="slider" tabindex="0" aria-label="Effort level" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${idx}" aria-valuetext="${nm}" data-effs="${effs.map(x => x.e).join(',')}" data-def="${esc(m.def)}">
       <div class="et"><i class="ef" style="width:${pct(idx)}%"></i>${effs.map((x, i) => `<span class="es${i <= idx ? ' on' : ''}" style="left:${pct(i)}%"></span>`).join('')}<span class="eth" style="left:${pct(idx)}%"></span></div>
     </div>
@@ -686,7 +742,7 @@ function langPage(m, st){
   const effs = [...m.efforts].sort(effSort);
   const kp = (l, v, extra = '') => `<div class="kpi"><small>${l}</small><b>${v}</b>${extra}</div>`;
   const benches = Object.entries(m.bench || {});
-  return `<div class="m-head"><h2>${esc(m.name)}${isNew(m.released) ? '<span class="newdot"></span>' : ''}</h2>
+  return `<div class="m-head">${titleRow(m, esc(m.name) + (isNew(m.released) ? '<span class="newdot"></span>' : ''))}
       <p>${mkLogo(m.maker)}${esc(m.maker)} · ${m.open === true ? 'Open weights' : m.open === false ? 'Closed weights' : 'Weights not stated'}${m.params ? ' · ' + (m.params >= 1000 ? (m.params/1000) + 'T' : m.params + 'B') + (m.active ? ' (' + m.active + 'B active)' : '') : ''}${m.released ? ' · Released ' + esc(dateLabel(m.released)) : ''}</p></div>
     ${effSlider(m, effs, e)}
     <div class="kpis">
@@ -723,7 +779,7 @@ function cmpBlock(m, st, e){
 }
 function mediaPage(m, st){
   const ranks = SUBS[S.type].map(([k, l]) => { const list = D[S.type][k] || []; const i = list.findIndex(x => x.name === m.name); return i < 0 ? null : [l, i + 1, list[i].elo, list[i].price, list.length]; }).filter(Boolean);
-  return `<div class="m-head"><h2>${esc(m.name)}</h2><p>${mkLogo(m.maker)}${esc(m.maker)} · ${m.open === true ? 'Open weights' : m.open === false ? 'Closed weights' : 'Weights not stated'} · Released ${esc(dateLabel(m.released))}</p></div>
+  return `<div class="m-head">${titleRow(m, esc(m.name))}<p>${mkLogo(m.maker)}${esc(m.maker)} · ${m.open === true ? 'Open weights' : m.open === false ? 'Closed weights' : 'Weights not stated'} · Released ${esc(dateLabel(m.released))}</p></div>
     <div class="kpis">${ranks.map(([l, rank, elo, price, n]) => `<div class="kpi"><small>${esc(l)} · #${rank} of ${n}</small><b>${elo}</b><em>Elo</em><br><small>${money(price)} ${UNIT[S.type]}</small></div>`).join('')}</div>
     ${cmpBlock(m, st)}`;
 }
@@ -740,7 +796,7 @@ function drawEffortChart(m, st){
     <line class="grid" x1="${M.l}" x2="${W - M.r}" y1="${H - M.b}" y2="${H - M.b}"/>
     <text x="${M.l}" y="${H - 8}">${mins(sorted[0].time)}</text><text x="${W - M.r}" y="${H - 8}" text-anchor="end">${mins(sorted[sorted.length - 1].time)}</text>
     <path d="M${sorted.map(p => X(p.time).toFixed(1) + ',' + Y(p.ii).toFixed(1)).join('L')}" fill="none" stroke="var(--line)" stroke-width="1.5"/>
-    ${pts.map(p => { const on = p.e === st.eff; return `<g data-eff="${p.e}" style="cursor:pointer"><circle cx="${X(p.time)}" cy="${Y(p.ii)}" r="${on ? 7 : 5}" fill="${on ? 'var(--rose)' : mc(m.maker)}"/><circle cx="${X(p.time)}" cy="${Y(p.ii)}" r="18" fill="transparent"/>
+    ${pts.map(p => { const on = p.e === st.eff; return `<g data-eff="${p.e}" style="cursor:pointer"><circle cx="${X(p.time)}" cy="${Y(p.ii)}" r="${on ? 7 : 5}" fill="${mc(m.maker)}"${on ? ' stroke="var(--ink)" stroke-width="2"' : ''}/><circle cx="${X(p.time)}" cy="${Y(p.ii)}" r="18" fill="transparent"/>
       <text class="${on ? 'lab' : ''}" x="${X(p.time)}" y="${Y(p.ii) - 11}" text-anchor="middle">${ELAB[p.e]} ${p.ii}</text></g>`; }).join('')}
   </svg></div>`;
 }
@@ -856,7 +912,7 @@ document.addEventListener('click', e => {
   }
   if (top && top.m){
     if (t.dataset.eff){ top.st.eff = t.dataset.eff; return paintSheet(); }
-    if (t.id === 'star'){ S.my.has(top.key) ? S.my.delete(top.key) : S.my.add(top.key); save(); t.setAttribute('aria-pressed', S.my.has(top.key)); top.extra = top.extra.replace(/aria-pressed="\w+"/, `aria-pressed="${S.my.has(top.key)}"`); return; }
+    if (t.id === 'star'){ S.my.has(top.key) ? S.my.delete(top.key) : S.my.add(top.key); save(); t.setAttribute('aria-pressed', S.my.has(top.key)); return; }
     if (t.id === 'bCmp') return pickerFor(top.m, top.st);
     if (t.id === 'bCmpX'){ top.st.cmp = null; return paintSheet(); }
   }
