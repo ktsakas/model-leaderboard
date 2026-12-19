@@ -135,9 +135,9 @@ function placePThumb(instant){
   else go();
 }
 addEventListener('resize', () => placePThumb(true));
-// the page's scrollbar coming or going changes the control's width without a window resize, so watch the control itself
-let psW = 0;
-const psRO = new ResizeObserver(es => { const w = es[0].contentRect.width; if (w !== psW){ psW = w; placePThumb(true); } });
+// fonts loading or the scrollbar appearing change the options' widths without a window resize, so watch each option
+let psRaf = 0;
+const psRO = new ResizeObserver(() => { cancelAnimationFrame(psRaf); psRaf = requestAnimationFrame(() => placePThumb(true)); });
 document.fonts && document.fonts.ready.then(() => placePThumb(true));
 const filterCount = () => S.makers.size + (S.weights !== 'all' ? 1 : 0) + (S.weights === 'open' && S.type === 'language' && S.sizeCap < 3 ? 1 : 0) + (S.pareto ? 1 : 0) + (S.onlyMy ? 1 : 0) + (S.type === 'language' && S.effort !== 'default' ? 1 : 0) + (S.hidden.size ? 1 : 0);
 
@@ -154,7 +154,7 @@ function renderHeader(){
   const n = filterCount(), ap = activePreset() || 'all';
   if (!$('#pSeg')) $('#presets').innerHTML = `<button class="fbtn" id="bFilt"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="n" hidden></span></button>` +
     `<div class="pseg" id="pSeg" role="radiogroup" aria-label="Show"><span class="pthumb"></span>${presets.map(([k, l]) => `<button role="radio" data-preset="${k}" aria-checked="false">${l}</button>`).join('')}</div>`;
-  if (!$('#pSeg').dataset.ro){ $('#pSeg').dataset.ro = 1; psRO.observe($('#pSeg')); }
+  if (!$('#pSeg').dataset.ro){ $('#pSeg').dataset.ro = 1; $('#pSeg').querySelectorAll('button').forEach(b => psRO.observe(b)); }
   const fb = $('#bFilt'), fn = fb.querySelector('.n');
   fb.setAttribute('aria-label', `Filters${n ? `, ${n} on` : ''}`); fb.setAttribute('aria-pressed', n > 0);
   fn.hidden = !n; fn.textContent = n || '';
@@ -256,21 +256,19 @@ function render(){
   ];
   PICKS = S.onlyMy ? editorialPicks() : new Map();
   const lrows = S.onlyMy && PEND.size ? withPending() : rows;
-  if (S.onlyMy && !starredHere() && !lrows.length){
-    $('#main').innerHTML = `<section class="hero"><h2>No starred models yet</h2></section>
-      <section class="card starempty"><p>Tap the star on a model's page to keep it here.</p>${lang ? `<p>Or start with a few picks, each the best at something: the top labs' flagships, the best open model, the best small ones and the best cheap one.</p><button class="chip pickbtn" id="bPicks">Start with editorial picks</button>` : ''}</section>`;
-    prevDots = new Map(); placeXThumb(); return;
-  }
+  // With nothing starred the page keeps its usual layout; the empty chart holds the way in.
+  const emptyStar = S.onlyMy && !starredHere() && !lrows.length;
+  if (emptyStar){ h2 = 'No starred models yet'; sub = ''; }
   $('#main').innerHTML = `
     <section class="hero"><h2>${h2}</h2>${sub ? `<p>${sub}</p>` : ''}
       <div class="stamp"><i></i>Updated ${esc(updatedLabel())}</div></section>
     <section class="card scard">
       <div class="ch"><h3>${yName} vs ${lang && S.axis === 'time' ? 'time' : 'price'}</h3>${effTog}${xTog}</div>
       <div class="chart" id="chart"><svg id="sc" role="img" aria-label="${esc(yName)} against ${lang && S.axis === 'time' ? 'time per task' : 'price'}, log scale"></svg>
-        <div class="tip" id="tip"></div><button class="chip reset" id="reset">Reset</button></div>
-      <p class="hint">Press and hold to read a dot, pinch to zoom, tap to open.${lang ? '' : ' Generation time isn’t published for these models, so only price is plotted.'}</p>
+        <div class="tip" id="tip"></div><button class="chip reset" id="reset">Reset</button>${emptyStar ? `<div class="cempty"><p>Tap the star on a model's page to keep it here.</p>${lang ? `<p>Or start with a few picks, each the best at something: the top labs' flagships, the best open model, the best small ones and the best cheap one.</p><button class="chip pickbtn" id="bPicks">Start with editorial picks</button>` : ''}</div>` : ''}</div>
+      <p class="hint"${emptyStar ? ' hidden' : ''}>Press and hold to read a dot, pinch to zoom, tap to open.${lang ? '' : ' Generation time isn’t published for these models, so only price is plotted.'}</p>
     </section>
-    ${sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows, k, title, get, sort, fmt, picker, i)).join('')}
+    ${emptyStar ? '' : sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows, k, title, get, sort, fmt, picker, i)).join('')}
     <footer>Numbers from <a href="${esc(D.source.url)}">${esc(D.source.name)}</a>, updated ${esc(updatedLabel())}. ${lang ? esc(D.notes.language) : 'Prices are each maker’s API list price.'} Colours show each maker; larger dots and the dashed line mark the price frontier: no other model is both cheaper and higher scoring.</footer>`;
   fitHero(); glideNext = true; drawScatter(rows); placeXThumb();
 }
@@ -332,7 +330,7 @@ function drawScatter(rows){
   const vpts = vgroups.flat();
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
   $('#reset').style.display = S.zoom ? 'block' : 'none';
-  if (!pts.length){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle">No priced models to plot</text>`; SC = null; prevDots = new Map(); glideNext = false; return; }
+  if (!pts.length){ svg.innerHTML = box.querySelector('.cempty') ? '' : `<text x="${W/2}" y="${H/2}" text-anchor="middle">No priced models to plot</text>`; SC = null; prevDots = new Map(); glideNext = false; return; }
   const ext = pts.concat(vpts);
   const lx = ext.map(r => Math.log10(xOf(r))), ys = ext.map(r => r.score);
   const pad = (Math.max(...lx) - Math.min(...lx)) * 0.08 || 0.3;
