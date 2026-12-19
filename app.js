@@ -346,7 +346,7 @@ function barSection(rows, k, title, get, sort, fmt, picker, i){
   const usBtn = r => unstar && pend(r) ? `<span class="und" role="button" data-undo="${esc(sk(r))}" aria-label="Undo unstar ${esc(r.name)}">Undo<span class="cd">${pendLeft(sk(r))}s</span></span>` : unstar ? `<span class="us" role="button" data-unstar="${esc(sk(r))}" aria-label="Unstar ${esc(r.name)}" title="Unstar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></span>` : '';
   const rowHtml = r => {
       const v = get(r), w = Math.max(2, (v - lo) / (max - lo) * 100);
-      return `<button class="row${r.front ? ' fr' : ''}${unstar ? ' st' : ''}${pend(r) ? ' pend' : ''}" data-open="${esc(r.id)}"><span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>
+      return `<button class="row${r.front ? ' fr' : ''}${unstar ? ' st' : ''}${pend(r) ? ' pend' : ''}" data-open="${esc(r.id)}"${r.eff ? ` data-oeff="${esc(r.eff)}"` : ''}><span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>
         <span class="v">${esc(fmt(v))}${k === 'cost' && r.costEst ? '<small>est.</small>' : ''}</span>${usBtn(r)}<span class="tr"><i style="width:${w.toFixed(1)}%;background:${mc(r.maker)}"></i></span></button>`;
   };
   // On Starred, the main ranking groups models under what each editorial pick is best at; the rest sit under "Your stars".
@@ -766,8 +766,15 @@ function openModel(id, eff, peek, fromChart){
   const key = S.type + ':' + id;
   const entry = {title: m.name, html: () => lang ? langPage(m, st) : mediaPage(m, st),
     extra: '', st, m, key, peek: peek !== false, sig: starSig()}; // every model page opens as the card first; pulling up shows the whole page
-  // a tap on another model while a card is up swaps the card in one go
+  // a tap on another effort level of the model whose card is up slides the card's effort slider there
   const cur = stack[stack.length - 1];
+  if (lang && eff && cur && cur.m && cur.m.id === id && cur.peek){
+    if (cur.st.eff === eff) return;
+    const sl = $('#eslide'), i = sl ? esList(sl).indexOf(eff) : -1;
+    if (i < 0){ cur.st.eff = eff; paintSheet(); return; }
+    esSet(sl, i); setTimeout(() => esCommit(sl, i), 190); return;
+  }
+  // a tap on another model while a card is up swaps the card in one go
   if (cur && cur.m && cur.peek){ stack.pop(); entry.sig = cur.sig; }
   stack.push(entry); paintSheet();
 }
