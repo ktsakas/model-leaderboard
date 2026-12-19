@@ -396,9 +396,10 @@ function drawScatter(rows){
   const X = v => M.l + (Math.log10(v) - d.x0) / (d.x1 - d.x0) * (W - M.l - M.r);
   const Y = v => M.t + (1 - (v - d.y0) / (d.y1 - d.y0)) * (H - M.t - M.b);
   const ystep = (() => { const span = d.y1 - d.y0; const raw = span / 5; const p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].map(m => m * p).find(s => s >= raw); })();
-  let g = '';
+  let g = ''; const ylb = [];
   for (let v = Math.ceil(d.y0 / ystep) * ystep; v <= d.y1; v += ystep)
     g += `<line class="grid" x1="${M.l}" x2="${W - M.r}" y1="${Y(v)}" y2="${Y(v)}"/>${Y(v) > M.t + 10 ? `<text class="yl" x="${M.l + 4}" y="${Y(v) - 4}">${+v.toFixed(2)}</text>` : ''}`;
+    if (Y(v) > M.t + 10) ylb.push([M.l, Y(v) - 16, M.l + 8 + String(+v.toFixed(2)).length * 7, Y(v) - 1]);
   for (const lv of niceLogTicks(d.x0, d.x1)){
     const v = 10 ** lv, x = X(v);
     const lab = S.type === 'language' && S.axis === 'time' ? (v < 1 ? v.toFixed(1) : Math.round(v)) + 'm' : v < 1 ? '$' + +v.toPrecision(1) : '$' + Math.round(v);
@@ -424,6 +425,7 @@ function drawScatter(rows){
   const obst = [];
   for (const r of pts){ if (!inView(r)) continue; const rr = r.front ? 7.5 : 5.5, x = X(xOf(r)), y = Y(r.score); obst.push([x - rr, y - rr, x + rr, y + rr]); }
   for (const v of vpts){ const x = X(xOf(v)), y = Y(v.score); obst.push([x - 4, y - 4, x + 4, y + 4]); }
+  obst.push(...ylb);
   const placed = [], named = new Set(); let labs = '', leads = '';
   const cw = 6.3;
   for (const r of [...fr].sort((a, b) => b.score - a.score || (a.cost ?? 1e9) - (b.cost ?? 1e9))){
@@ -432,7 +434,7 @@ function drawScatter(rows){
     const t = effT && named.has(r.id) ? effT : r.name + (effT ? ' · ' + effT : '');
     const w = t.length * cw + 2, x = X(xOf(r)), y = Y(r.score);
     let done = false;
-    for (const d of [9, 18, 30]){
+    for (const d of [9, 18, 30, 44]){
       const q = d * .75;
       const cand = [[x + d, y + 4, 'start'], [x - d, y + 4, 'end'], [x, y - d - 4, 'middle'], [x, y + d + 11, 'middle'],
         [x + q, y - q - 2, 'start'], [x - q, y - q - 2, 'end'], [x + q, y + q + 10, 'start'], [x - q, y + q + 10, 'end']];
