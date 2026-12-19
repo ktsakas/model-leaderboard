@@ -315,6 +315,13 @@ function render(){
 }
 // The line under the headline stays on one row, shrinking its text to the screen width (wrapping only if it would get too small).
 function fitHero(){
+  // the headline itself is always one line: its font shrinks until it fits the screen width
+  const h = document.querySelector('.hero h2');
+  if (h){
+    h.style.fontSize = ''; h.style.whiteSpace = 'nowrap';
+    const hw = h.clientWidth, hs = h.scrollWidth;
+    if (hw && hs > hw) h.style.fontSize = (Math.floor(parseFloat(getComputedStyle(h).fontSize) * hw / hs * 10) / 10) + 'px';
+  }
   const p = document.querySelector('.hero p'); if (!p) return;
   p.style.fontSize = ''; p.style.whiteSpace = 'nowrap';
   const w = p.clientWidth, sw = p.scrollWidth;
