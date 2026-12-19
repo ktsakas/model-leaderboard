@@ -580,6 +580,7 @@ function bindChart(){
   const end = e => {
     if (pinch){ if (e.touches.length < 2) pinch = null; return; }
     if (t0 && !moved && Date.now() - tStart < 300){ const r = nearest(t0[0], t0[1], 28); if (r){ e.preventDefault(); hideScrub(); active = false; t0 = null; openModel(r.id, r.eff, true); return; } }
+    if (t0 && !moved && Date.now() - tStart < 300 && cardUp()) closeSheet();
     if (active) hideScrub();
     active = false; t0 = null;
   };
@@ -590,7 +591,7 @@ function bindChart(){
   box.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideScrub(); }, true);
   box.addEventListener('click', e => {
     if (!e.target.closest('#chart svg') || matchMedia('(pointer:coarse)').matches) return;
-    const b = $('#chart').getBoundingClientRect(); const r = nearest(e.clientX - b.left, e.clientY - b.top, 28); if (r) openModel(r.id, r.eff, true);
+    const b = $('#chart').getBoundingClientRect(); const r = nearest(e.clientX - b.left, e.clientY - b.top, 28); if (r) openModel(r.id, r.eff, true); else if (cardUp()) closeSheet();
   });
   box.addEventListener('wheel', e => {
     if (!e.target.closest('#chart svg') || !SC) return;
@@ -617,6 +618,7 @@ function paintSheet(){
   $('#shB').scrollTop = 0;
   $('#sheet').classList.add('on'); $('#scrim').classList.add('on');
   if (top.m && S.type === 'language') drawEffortChart(top.m, top.st);
+  if (top.m) fitKpis();
   if (top.peek) setPeek();
   clampMakers();
   const ws = $('#wSeg');
@@ -653,6 +655,23 @@ function syncTitle(){
 $('#shB').addEventListener('scroll', syncTitle, {passive: true});
 // A model opened from a chart dot comes up as a card: only its name and headline numbers show. Drag it up for the
 // whole page, drag it down (or tap outside it) to close; from the whole page, a pull down goes back to the card.
+// Headline numbers sit on one row: shrink a value or label that would not fit its box, so nothing is cut off.
+function fitKpis(){
+  document.querySelectorAll('#shB .kpi').forEach(k => {
+    for (const el of k.querySelectorAll('b, small')){
+      el.style.fontSize = '';
+      let f = parseFloat(getComputedStyle(el).fontSize);
+      const min = el.tagName === 'B' ? 12 : 9;
+      while (el.scrollWidth > k.clientWidth - 14 && f > min){ f -= 0.5; el.style.fontSize = f + 'px'; }
+    }
+  });
+}
+const cardUp = () => { const t = stack[stack.length - 1]; return !!(t && t.m && t.peek); };
+// With a card up the page behind stays usable: a tap on a model swaps the card, a tap anywhere else closes it first.
+document.addEventListener('click', e => {
+  if (!cardUp() || e.target.closest('#sheet, [data-open], #chart svg')) return;
+  closeSheet();
+}, true);
 function setPeek(){
   const sh = $('#sheet'), k = $('#shB .kpis');
   const h = k ? k.getBoundingClientRect().bottom - sh.getBoundingClientRect().top + 16 : 320;
@@ -718,19 +737,28 @@ function openModel(id, eff, peek){
   const key = S.type + ':' + id;
   const entry = {title: m.name, html: () => lang ? langPage(m, st) : mediaPage(m, st),
     extra: '', st, m, key, peek: peek !== false}; // every model page opens as the card first; pulling up shows the whole page
+  // a tap on another model while a card is up swaps the card in one go
+  const cur = stack[stack.length - 1];
+  if (cur && cur.m && cur.peek) stack.pop();
   stack.push(entry); paintSheet();
 }
 // Model page title row: name on one line, star at its right end.
 const titleRow = (m, inner) => { const key = S.type + ':' + m.id; return `<div class="trow"><h2>${inner}</h2><button class="ib star" id="star" aria-pressed="${S.my.has(key)}" aria-label="Add to My models"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button></div>`; };
-// Effort levels as one slim row of short tags in the maker's colour; the chosen level is filled.
-const ESHORT = {'non-reasoning':'None', minimal:'Min', low:'L', medium:'M', high:'H', xhigh:'XH', max:'Max', 'default':'Default'};
 function effSlider(m, effs, e){
-  return `<div class="etags" role="group" aria-label="Effort level" style="--ac:${mc(m.maker)}">${effs.map(x => `<button data-eff="${x.e}" class="${x.e === m.def ? 'def' : ''}" aria-pressed="${x.e === e.e}" aria-label="${ELAB[x.e]} effort${x.e === m.def ? ', default' : ''}">${ESHORT[x.e] || ELAB[x.e]}</button>`).join('')}</div>`;
+  const n = effs.length;
+  if (n < 2) return `<div class="efx">${effs.map(x => `<button class="chip" data-eff="${x.e}" aria-pressed="true">${ELAB[x.e]}${x.e === m.def ? ' · default' : ''}</button>`).join('')}</div>`;
+  const idx = Math.max(0, effs.findIndex(x => x.e === e.e)), pct = i => i / (n - 1) * 100;
+  const nm = ELAB[e.e] + (e.e === m.def ? ' · default' : '');
+  return `<div class="eff" style="--ac:${mc(m.maker)}"><div class="eff-h"><span>Effort</span><b id="effName">${nm}</b></div>
+    <div class="eslide" id="eslide" role="slider" tabindex="0" aria-label="Effort level" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${idx}" aria-valuetext="${nm}" data-effs="${effs.map(x => x.e).join(',')}" data-def="${esc(m.def)}">
+      <div class="et"><i class="ef" style="width:${pct(idx)}%"></i>${effs.map((x, i) => `<span class="es${i <= idx ? ' on' : ''}" style="left:${pct(i)}%"></span>`).join('')}<span class="eth" style="left:${pct(idx)}%"></span></div>
+    </div>
+    <div class="el">${effs.map((x, i) => `<button data-eff="${x.e}" style="left:${pct(i)}%" aria-pressed="${i === idx}" tabindex="-1">${x.e === 'non-reasoning' ? 'None' : ELAB[x.e]}</button>`).join('')}</div></div>`;
 }
 function kpisHtml(e){
   const kp = (l, v, extra = '') => `<div class="kpi"><small>${l}</small><b>${v}</b>${extra}</div>`;
   return kp('Intelligence', e.ii ?? '–') + kp('Time/task', mins(e.time)) +
-    kp('Cost/task', money(e.cost), e.costEst ? '<em>est.</em>' : '') + kp('Tokens/task', toks(e.tok));
+    kp('Cost/task' + (e.costEst ? ' (est.)' : ''), money(e.cost)) + kp('Tokens/task', toks(e.tok));
 }
 function langPage(m, st){
   const e = m.efforts.find(x => x.e === st.eff) || m.efforts[0];
