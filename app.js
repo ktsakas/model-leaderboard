@@ -162,7 +162,7 @@ function renderHeader(){
       <div class="eslide" id="szslide" role="slider" tabindex="0" aria-label="Model size" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${idx}" aria-valuetext="${CAPS[idx][0]}">
         <div class="et"><i class="ef" style="width:${pct(idx)}%"></i>${CAPS.map((c, k) => `<span class="es${k <= idx ? ' on' : ''}" style="left:${pct(k)}%"></span>`).join('')}<span class="eth" style="left:${pct(idx)}%"></span></div>
       </div>
-      <div class="el">${CAPS.map((c, k) => `<button data-cap="${k}" style="left:${pct(k)}%" aria-pressed="${k === idx}" tabindex="-1">${['4B','40B','150B','Any'][k]}</button>`).join('')}</div></div>`;
+      <div class="el">${CAPS.map((c, k) => `<button data-cap="${k}" style="left:${pct(k)}%" aria-pressed="${k === idx}" tabindex="-1"${k === 3 ? ' aria-label="Any size"' : ''}>${['4B','40B','150B','∞'][k]}</button>`).join('')}</div></div>`;
   } else sb.innerHTML = '';
   updateBadge();
 }
