@@ -173,6 +173,33 @@ function renderHeader(){
   updateBadge();
 }
 
+// ---------- editorial picks ----------
+// Each pick is the best at something, worked out from the data so it stays fresh as models land:
+// the flagship of each of the four top labs (skipping any priced over twice the going rate of the top ten),
+// the best open-weights model, the best open model up to 40B and up to 4B active, and the best open model under $1 a task.
+function editorialPicks(){
+  if (S.type !== 'language') return new Map();
+  const L = D.language.map(m => {
+    const b = m.efforts.filter(e => e.ii != null).sort((a, b) => b.ii - a.ii)[0];
+    return b && {id: m.id, maker: m.maker, ii: b.ii, cost: b.cost, open: m.open, params: m.params, active: m.active ?? m.params};
+  }).filter(Boolean);
+  const byScore = (a, b) => b.ii - a.ii || (a.cost ?? 1e9) - (b.cost ?? 1e9);
+  const out = new Map(), add = (x, label) => { if (x && !out.has(x.id)) out.set(x.id, label); };
+  const tc = [...L].sort(byScore).slice(0, 10).map(x => x.cost).filter(c => c > 0).sort((a, b) => a - b);
+  const cap = tc.length ? (tc[(tc.length - 1) >> 1] + tc[tc.length >> 1]) : Infinity;
+  const lab = {}; L.forEach(x => { lab[x.maker] = Math.max(lab[x.maker] ?? -1, x.ii); });
+  for (const mk of Object.keys(lab).sort((a, b) => lab[b] - lab[a]).slice(0, 4))
+    add(L.filter(x => x.maker === mk && !(x.cost > cap)).sort(byScore)[0], mk + ' flagship');
+  const open = L.filter(x => x.open === true).sort(byScore);
+  add(open[0], 'Best open weights');
+  add(open.find(x => x.params != null && x.params <= 40), 'Best up to 40B');
+  add(open.find(x => x.active != null && x.active <= 4), 'Best up to 4B active');
+  add(open.find(x => x.cost > 0 && x.cost <= 1), 'Best under $1');
+  return out;
+}
+let PICKS = new Map();
+const starredHere = () => [...S.my].some(k => k.startsWith(S.type + ':'));
+
 // ---------- page ----------
 function render(){
   renderHeader();
@@ -204,6 +231,12 @@ function render(){
     ['score','Arena Elo', r => r.score, (a, b) => b.score - a.score || (a.cost ?? 1e9) - (b.cost ?? 1e9), v => String(v), true],
     ['cost','Price ' + UNIT[S.type], r => r.cost, (a, b) => a.cost - b.cost, v => money(v), false]
   ];
+  PICKS = S.onlyMy ? editorialPicks() : new Map();
+  if (S.onlyMy && !starredHere()){
+    $('#main').innerHTML = `<section class="hero"><h2>No starred models yet</h2></section>
+      <section class="card starempty"><p>Tap the star on a model's page to keep it here.</p>${lang ? `<p>Or start with a few picks, each the best at something: the top labs' flagships, the best open model, the best small ones and the best cheap one.</p><button class="chip pickbtn" id="bPicks">Start with editorial picks</button>` : ''}</section>`;
+    prevDots = new Map(); placeXThumb(); return;
+  }
   $('#main').innerHTML = `
     <section class="hero"><h2>${h2}</h2>${sub ? `<p>${sub}</p>` : ''}
       <div class="stamp"><i></i>Updated ${esc(updatedLabel())}</div></section>
@@ -236,11 +269,14 @@ function barSection(rows, k, title, get, sort, fmt, picker, i){
   const open = S.showAll[k];
   const shown = open ? list : list.slice(0, 12);
   const effTag = r => r.eff && r.eff !== 'default' ? `<small>${ELAB[r.eff]}</small>` : '';
+  // On the Starred view the main ranking gets a filled star on each row; tapping it unstars the model.
+  const unstar = S.onlyMy && k === 'score';
+  const usBtn = r => unstar ? `<span class="us" role="button" data-unstar="${esc(S.type + ':' + r.id)}" aria-label="Unstar ${esc(r.name)}" title="Unstar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></span>` : '';
   return `<section class="card"><div class="ch"><h3>${esc(title)}</h3>${picker ? `<button class="chip pick" id="bPick">Choose models</button>` : ''}</div>
     <div class="bars" id="bars-${i}">${shown.map(r => {
       const v = get(r), w = Math.max(2, (v - lo) / (max - lo) * 100);
-      return `<button class="row${r.front ? ' fr' : ''}" data-open="${esc(r.id)}"><span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>
-        <span class="v">${esc(fmt(v))}${k === 'cost' && r.costEst ? '<small>est.</small>' : ''}</span><span class="tr"><i style="width:${w.toFixed(1)}%;background:${mc(r.maker)}"></i></span></button>`;
+      return `<button class="row${r.front ? ' fr' : ''}${unstar ? ' st' : ''}" data-open="${esc(r.id)}">${PICKS.has(r.id) ? `<span class="nm hp">${mkLogo(r.maker)}<span class="nmt">${esc(r.name)}${effTag(r)}</span><span class="pk">${esc(PICKS.get(r.id))}</span></span>` : `<span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>`}
+        <span class="v">${esc(fmt(v))}${k === 'cost' && r.costEst ? '<small>est.</small>' : ''}</span>${usBtn(r)}<span class="tr"><i style="width:${w.toFixed(1)}%;background:${mc(r.maker)}"></i></span></button>`;
     }).join('') || '<div class="empty">No numbers for these models.</div>'}</div>
     ${list.length > 12 ? `<button class="more" data-more="${k}">${open ? 'Show fewer' : 'Show all ' + list.length}</button>` : ''}</section>`;
 }
@@ -254,6 +290,7 @@ function niceLogTicks(a, b){
 }
 function drawScatter(rows){
   const svg = $('#sc'), box = $('#chart');
+  if (!svg || !box) return;
   const W = box.clientWidth, H = Math.round(Math.min(Math.max(window.innerHeight * 0.5, 280), 480));
   const M = {l: 6, r: 6, t: 14, b: 34}; // edge to edge: y numbers sit inside the plot
   const pts = rows.filter(r => xOf(r) > 0 && r.score != null);
@@ -703,6 +740,8 @@ function openPicker(){
 // ---------- events ----------
 function refresh(){ save(); if (stack.length) paintSheet(); else render(); }
 document.addEventListener('click', e => {
+  const us = e.target.closest('[data-unstar]');
+  if (us){ e.preventDefault(); e.stopPropagation(); S.my.delete(us.dataset.unstar); S.zoom = null; save(); const y = scrollY; render(); scrollTo(0, y); return; }
   const t = e.target.closest('button, [data-eff]');
   if (!t) return;
   const top = stack[stack.length - 1];
@@ -713,6 +752,7 @@ document.addEventListener('click', e => {
   if (t.id === 'shBack') return closeSheet();
   if (t.id === 'reset'){ S.zoom = null; return drawScatter(filtered()); }
   if (t.id === 'bPick') return openPicker();
+  if (t.id === 'bPicks'){ for (const id of editorialPicks().keys()) S.my.add(S.type + ':' + id); S.zoom = null; save(); return render(); }
   if (t.dataset.preset){ if (!applyPreset(t.dataset.preset)) return; S.zoom = null; save(); return render(); }
   if (t.dataset.sub){ S.sub[S.type] = t.dataset.sub; S.zoom = null; S.showAll = {}; save(); return render(); }
   if (t.dataset.cap != null){ szSet($('#szslide'), +t.dataset.cap); szCommit(+t.dataset.cap); return; }
