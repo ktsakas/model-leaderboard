@@ -509,7 +509,7 @@ function cmpBlock(m, st, e){
 }
 function mediaPage(m, st){
   const ranks = SUBS[S.type].map(([k, l]) => { const list = D[S.type][k] || []; const i = list.findIndex(x => x.name === m.name); return i < 0 ? null : [l, i + 1, list[i].elo, list[i].price, list.length]; }).filter(Boolean);
-  return `<div class="m-head"><h2>${esc(m.name)}</h2><p>${mkLogo(m.maker)}${esc(m.maker)} · ${m.open === true ? 'Open weights' : 'Weights not stated'} · Released ${esc(dateLabel(m.released))}</p></div>
+  return `<div class="m-head"><h2>${esc(m.name)}</h2><p>${mkLogo(m.maker)}${esc(m.maker)} · ${m.open === true ? 'Open weights' : m.open === false ? 'Closed weights' : 'Weights not stated'} · Released ${esc(dateLabel(m.released))}</p></div>
     <div class="kpis">${ranks.map(([l, rank, elo, price, n]) => `<div class="kpi"><small>${esc(l)} · #${rank} of ${n}</small><b>${elo}</b><em>Elo</em><br><small>${money(price)} ${UNIT[S.type]}</small></div>`).join('')}</div>
     ${cmpBlock(m, st)}`;
 }
@@ -535,7 +535,7 @@ function pickerFor(m, st){
   const list = lang ? [...D.language].sort((a, b) => (b.efforts[0].ii ?? 0) - (a.efforts[0].ii ?? 0))
     : [...new Map(SUBS[S.type].flatMap(([k]) => D[S.type][k] || []).map(r => [r.id, r])).values()].sort((a, b) => b.elo - a.elo);
   sheet('Compare with', () => `<input class="search" id="cq" placeholder="Search models" autocomplete="off">
-    <div id="cl">${list.filter(x => x.id !== m.id).map(x => `<button class="li" data-cmp="${esc(x.id)}"><span class="t">${esc(x.name)}<small>${esc(x.maker)}</small></span><span class="s">${lang ? (x.efforts.find(e => e.e === x.def) || x.efforts[0]).ii : x.elo}</span></button>`).join('')}</div>`);
+    <div id="cl">${list.filter(x => x.id !== m.id).map(x => `<button class="li" data-cmp="${esc(x.id)}">${mkLogo(x.maker)}<span class="t">${esc(x.name)}<small>${esc(x.maker)}</small></span><span class="s">${lang ? (x.efforts.find(e => e.e === x.def) || x.efforts[0]).ii : x.elo}</span></button>`).join('')}</div>`);
   stack[stack.length - 1].cmpFor = st;
 }
 
@@ -546,7 +546,7 @@ function openSearch(){
     : [...new Map(SUBS[S.type].flatMap(([k]) => D[S.type][k] || []).map(r => [r.id, r])).values()].map(r => ({id: r.id, name: r.name, maker: r.maker, s: r.elo}));
   list.sort((a, b) => (b.s ?? 0) - (a.s ?? 0));
   const draw = q => list.filter(x => !q || (x.name + ' ' + x.maker).toLowerCase().includes(q)).slice(0, 80)
-    .map(x => `<button class="li" data-open="${esc(x.id)}"><span class="t">${esc(x.name)}${isNew(x.rel) ? '<span class="newdot"></span>' : ''}<small>${esc(x.maker)}</small></span><span class="s">${x.s ?? '–'}</span></button>`).join('') || '<div class="empty">No model by that name.</div>';
+    .map(x => `<button class="li" data-open="${esc(x.id)}">${mkLogo(x.maker)}<span class="t">${esc(x.name)}${isNew(x.rel) ? '<span class="newdot"></span>' : ''}<small>${esc(x.maker)}</small></span><span class="s">${x.s ?? '–'}</span></button>`).join('') || '<div class="empty">No model by that name.</div>';
   sheet('Search ' + $('#type').selectedOptions[0].text.toLowerCase() + ' models', `<input class="search" id="q" type="search" placeholder="Model or maker" autocomplete="off" enterkeyhint="search"><div id="ql">${draw('')}</div>`);
   const q = $('#q'); q.focus();
   q.addEventListener('input', () => { $('#ql').innerHTML = draw(q.value.trim().toLowerCase()); });
