@@ -187,7 +187,7 @@ function renderHeader(){
 // Each pick is the best at something, worked out from the data so it stays fresh as models land:
 // the flagship of each of the four top labs (skipping any priced over twice the going rate of the top ten),
 // the best open-weights model, the best open models that fit one GPU (up to 40B in total, and the fastest of those at up to 4B active),
-// and the best open model at a tenth of the top flagship's cost per task.
+// and the best open model at an eighth of the top flagship's cost per task.
 function editorialPicks(){
   if (S.type !== 'language') return new Map();
   const L = D.language.map(m => {
@@ -205,9 +205,9 @@ function editorialPicks(){
   add(open[0], 'Best open weights');
   add(open.find(x => x.params != null && x.params <= 40), 'Best up to 40B');
   add(open.find(x => x.params != null && x.params <= 40 && x.active != null && x.active <= 4), 'Best up to 4B active');
-  // cheap is relative, so it moves with the market: a tenth of the top flagship's cost per task
+  // cheap is relative, so it moves with the market: an eighth of the top flagship's cost per task
   const topFlag = [...out.keys()].map(id => L.find(x => x.id === id)).filter(x => x && x.cost > 0).sort(byScore)[0];
-  const cheapCap = topFlag ? topFlag.cost / 10 : 1;
+  const cheapCap = topFlag ? topFlag.cost / 8 : 1;
   add(open.find(x => x.cost > 0 && x.cost <= cheapCap), 'Best cheap');
   return out;
 }
@@ -216,7 +216,7 @@ const STAR_GROUPS = [
   ['Flagships', l => !!l && / flagship$/.test(l), "Each top lab's best model at a normal price."],
   ['Best open', l => l === 'Best open weights', 'The best model with public weights.'],
   ['Best local', l => !!l && /^Best up to /.test(l), 'The best open models that run locally on a single GPU.'],
-  ['Cheap', l => l === 'Best cheap', "The best open model at a tenth of the top flagship's price."],
+  ['Cheap', l => l === 'Best cheap', "The best open model at an eighth of the top flagship's price."],
   ['Your stars', l => !l, '']
 ];
 // Info tips on the Starred group headers: tap the icon to open, tap anywhere else to close.
