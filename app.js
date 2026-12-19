@@ -187,7 +187,7 @@ function render(){
   }
   const effNote = lang ? (S.effort === 'default' ? 'at API default effort' : S.effort === 'all' ? 'at every effort level' : 'at ' + EFFORTS.find(e => e[0] === S.effort)[1] + ' effort') : '';
   const yName = lang ? 'Intelligence Index' : 'Arena Elo';
-  const xTog = lang ? `<div class="seg" role="group" aria-label="X axis"><button data-axis="price" aria-pressed="${S.axis === 'price'}">Price</button><button data-axis="time" aria-pressed="${S.axis === 'time'}">Time</button></div>` : '';
+  const xTog = lang ? `<div class="seg sl" id="xSeg" role="group" aria-label="X axis"><span class="sthumb"></span><button data-axis="price" aria-pressed="${S.axis === 'price'}">Price</button><button data-axis="time" aria-pressed="${S.axis === 'time'}">Time</button></div>` : '';
   const effTog = '';
   const sections = lang ? [
     ['score','Intelligence Index', r => r.score, (a, b) => b.score - a.score || (a.cost ?? 1e9) - (b.cost ?? 1e9), v => String(v), true],
@@ -209,7 +209,7 @@ function render(){
     </section>
     ${sections.map(([k, title, get, sort, fmt, picker], i) => barSection(rows, k, title, get, sort, fmt, picker, i)).join('')}
     <footer>Numbers from <a href="${esc(D.source.url)}">${esc(D.source.name)}</a>, updated ${esc(updatedLabel())}. ${lang ? esc(D.notes.language) : 'Prices are each maker’s API list price.'} Colours show each maker; larger dots and the dashed line mark the price frontier: no other model is both cheaper and higher scoring.</footer>`;
-  drawScatter(rows);
+  glideNext = true; drawScatter(rows); placeXThumb();
 }
 function barSection(rows, k, title, get, sort, fmt, picker, i){
   const list = rows.filter(r => get(r) != null && !(k === 'cost' && get(r) <= 0)).sort(sort);
@@ -253,7 +253,7 @@ function drawScatter(rows){
   const vpts = vgroups.flat();
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
   $('#reset').style.display = S.zoom ? 'block' : 'none';
-  if (!pts.length){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle">No priced models to plot</text>`; SC = null; return; }
+  if (!pts.length){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle">No priced models to plot</text>`; SC = null; prevDots = new Map(); glideNext = false; return; }
   const ext = pts.concat(vpts);
   const lx = ext.map(r => Math.log10(xOf(r))), ys = ext.map(r => r.score);
   const pad = (Math.max(...lx) - Math.min(...lx)) * 0.08 || 0.3;
@@ -279,11 +279,11 @@ function drawScatter(rows){
   let dots = '';
   for (const vs of vgroups){
     dots += `<path d="M${vs.map(v => X(xOf(v)).toFixed(1) + ',' + Y(v.score).toFixed(1)).join('L')}" fill="none" stroke="var(--mute)" stroke-width="1" opacity=".45"/>`;
-    for (const v of vs) dots += `<circle cx="${X(xOf(v)).toFixed(1)}" cy="${Y(v.score).toFixed(1)}" r="2.6" fill="${mc(v.maker)}" opacity=".7"/>`;
+    for (const v of vs) dots += `<circle data-k="v:${esc(v.key)}" cx="${X(xOf(v)).toFixed(1)}" cy="${Y(v.score).toFixed(1)}" r="2.6" fill="${mc(v.maker)}" opacity=".7"/>`;
   }
   if (fr.length > 1) dots += `<path class="front" d="M${fr.map(r => X(xOf(r)).toFixed(1) + ',' + Y(r.score).toFixed(1)).join('L')}"/>`;
-  for (const r of pts.filter(r => !r.front)) dots += `<circle cx="${X(xOf(r)).toFixed(1)}" cy="${Y(r.score).toFixed(1)}" r="3.8" fill="${mc(r.maker)}" opacity=".8"/>`;
-  for (const r of fr) dots += `<circle cx="${X(xOf(r)).toFixed(1)}" cy="${Y(r.score).toFixed(1)}" r="5.4" fill="${mc(r.maker)}" stroke="var(--card)" stroke-width="1.5"/>`;
+  for (const r of pts.filter(r => !r.front)) dots += `<circle data-k="${esc(r.key)}" cx="${X(xOf(r)).toFixed(1)}" cy="${Y(r.score).toFixed(1)}" r="3.8" fill="${mc(r.maker)}" opacity=".8"/>`;
+  for (const r of fr) dots += `<circle data-k="${esc(r.key)}" cx="${X(xOf(r)).toFixed(1)}" cy="${Y(r.score).toFixed(1)}" r="5.4" fill="${mc(r.maker)}" stroke="var(--card)" stroke-width="1.5"/>`;
   // greedy labels for frontier points
   const placed = []; let labs = '';
   const cw = 6.3;
@@ -303,6 +303,55 @@ function drawScatter(rows){
   }
   svg.innerHTML = `<defs>${clip}</defs>${g}<g clip-path="url(#cp)">${dots}${labs}</g><g id="xh" style="display:none"><line id="xv" class="grid" stroke="var(--rose)"/><line id="xhz" class="grid" stroke="var(--rose)"/><circle id="xc" r="9" fill="none" stroke="var(--ink)" stroke-width="2"/></g>`;
   SC = {pts: pts.concat(vpts.filter(v => !pts.some(r => r.key === v.key))), X, Y, d, base, W, H, M, inView};
+  glideDots(svg, fr.map(r => [r.key, X(xOf(r)), Y(r.score)]));
+}
+// The Price / Time highlight slides from the last axis to the new one (the toggle is rebuilt on each render).
+let lastAxis = null;
+function placeXThumb(){
+  const seg = $('#xSeg'); if (!seg){ lastAxis = null; return; }
+  const th = seg.querySelector('.sthumb'), at = a => seg.querySelector(`[data-axis="${a}"]`), to = at(S.axis);
+  if (!to || !to.offsetWidth) return;
+  const put = b => { th.style.transform = `translateX(${b.offsetLeft - 3}px)`; th.style.width = b.offsetWidth + 'px'; };
+  const from = lastAxis && lastAxis !== S.axis ? at(lastAxis) : null;
+  th.style.transition = 'none'; put(from || to); th.offsetWidth; th.style.transition = '';
+  if (from) requestAnimationFrame(() => requestAnimationFrame(() => put(to)));
+  lastAxis = S.axis;
+}
+// Dots glide from where they were when the axis, a filter or a preset changes; leaving dots fade out, new ones fade in.
+let prevDots = null, glideNext = false, glideRaf = 0;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function glideDots(svg, front){
+  const now = new Map();
+  svg.querySelectorAll('circle[data-k]').forEach(c => now.set(c.dataset.k, {el: c, x: +c.getAttribute('cx'), y: +c.getAttribute('cy'), op: +(c.getAttribute('opacity') || 1)}));
+  const old = prevDots, go = glideNext && old && !reduceMotion.matches;
+  prevDots = new Map([...now].map(([k, n]) => [k, {x: n.x, y: n.y, op: n.op, r: n.el.getAttribute('r'), fill: n.el.getAttribute('fill')}]));
+  glideNext = false;
+  cancelAnimationFrame(glideRaf);
+  if (!go) return;
+  const layer = svg.querySelector('g[clip-path]'), path = svg.querySelector('path.front'), labs = [...svg.querySelectorAll('text.lab')];
+  const moving = [], fresh = [], ghosts = [];
+  for (const [k, n] of now){ const o = old.get(k); if (o) moving.push([n.el, o.x, o.y, n.x, n.y]); else fresh.push(n); }
+  for (const [k, o] of old){
+    if (now.has(k)) continue;
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', o.x); c.setAttribute('cy', o.y); c.setAttribute('r', o.r); c.setAttribute('fill', o.fill);
+    layer.insertBefore(c, layer.firstChild); ghosts.push([c, o.op]);
+  }
+  const fp = front.map(([k, x, y]) => { const o = old.get(k); return [o ? o.x : x, o ? o.y : y, x, y]; });
+  const ease = t => 1 - Math.pow(1 - t, 3), t0 = performance.now(), dur = 450;
+  const step = tm => {
+    const p = Math.min(1, (tm - t0) / dur), e = ease(p);
+    for (const [el, ox, oy, nx, ny] of moving){ el.setAttribute('cx', (ox + (nx - ox) * e).toFixed(1)); el.setAttribute('cy', (oy + (ny - oy) * e).toFixed(1)); }
+    for (const n of fresh) n.el.style.opacity = n.op * e;
+    for (const [c, op] of ghosts) c.style.opacity = op * (1 - e);
+    if (path && fp.length > 1) path.setAttribute('d', 'M' + fp.map(([ox, oy, nx, ny]) => (ox + (nx - ox) * e).toFixed(1) + ',' + (oy + (ny - oy) * e).toFixed(1)).join('L'));
+    const lo = p < .6 ? 0 : (p - .6) / .4;
+    for (const l of labs) l.style.opacity = lo;
+    if (p < 1) glideRaf = requestAnimationFrame(step);
+    else { ghosts.forEach(([c]) => c.remove()); fresh.forEach(n => n.el.style.opacity = ''); labs.forEach(l => l.style.opacity = ''); }
+  };
+  step(t0);
+  glideRaf = requestAnimationFrame(step);
 }
 function nearest(px, py, maxD = Infinity){
   if (!SC) return null;
@@ -781,7 +830,8 @@ const setCompact = on => {
 };
 addEventListener('scroll', () => { const y = scrollY; if (y > 60) setCompact(true); else if (y < 10) setCompact(false); }, {passive: true});
 let rz = 0;
-const ro = new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { if (D && $('#chart')) drawScatter(filtered()); }, 80); });
+let roW = 0;
+const ro = new ResizeObserver(() => { const w = document.body.clientWidth; if (w === roW) return; roW = w; clearTimeout(rz); rz = setTimeout(() => { if (D && $('#chart')) drawScatter(filtered()); }, 80); });
 ro.observe(document.body);
 addEventListener('claude:export', e => {
   if (!D) return;
