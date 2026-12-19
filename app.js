@@ -271,7 +271,7 @@ function drawScatter(rows){
     const lab = S.type === 'language' && S.axis === 'time' ? (v < 1 ? v.toFixed(1) : Math.round(v)) + 'm' : v < 1 ? '$' + +v.toPrecision(1) : '$' + Math.round(v);
     g += `<line class="grid" x1="${x}" x2="${x}" y1="${M.t}" y2="${H - M.b}" stroke-dasharray="2 4"/><text x="${x}" y="${H - M.b + 16}" text-anchor="${x < M.l + 18 ? 'start' : x > W - M.r - 18 ? 'end' : 'middle'}">${lab}</text>`;
   }
-  const xl = S.type === 'language' ? (S.axis === 'time' ? 'Time per task, log scale' : 'Cost per task, log scale') : 'Price ' + UNIT[S.type] + ', log scale';
+  const xl = S.type === 'language' ? (S.axis === 'time' ? 'Time per task (log scale)' : 'Cost per task (log scale)') : 'Price ' + UNIT[S.type] + ' (log scale)';
   g += `<text x="${W - M.r}" y="${H - 4}" text-anchor="end">${esc(xl)}</text>`;
   const inView = r => { const x = X(xOf(r)), y = Y(r.score); return x >= M.l - 2 && x <= W - M.r + 2 && y >= M.t - 2 && y <= H - M.b + 2; };
   const fr = pts.filter(r => r.front).sort((a, b) => xOf(a) - xOf(b));
@@ -767,7 +767,19 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length) closeSheet(); });
 // shrink the size slider once the page scrolls; gap between thresholds stops flicker
 const hdr = document.querySelector('header');
-addEventListener('scroll', () => { const y = scrollY; if (y > 60) hdr.classList.add('compact'); else if (y < 10) hdr.classList.remove('compact'); }, {passive: true});
+// the space the header gives up when compact is kept as margin below it, so the page never jumps and re-triggers the toggle
+const setCompact = on => {
+  if (hdr.classList.contains('compact') === on) return;
+  hdr.classList.add('notr');
+  const h0 = hdr.offsetHeight;
+  hdr.style.marginBottom = '0px';
+  hdr.classList.toggle('compact', on);
+  const h1 = hdr.offsetHeight;
+  hdr.style.marginBottom = on ? Math.max(0, h0 - h1 + (parseFloat(hdr.dataset.mb) || 0)) + 'px' : '0px';
+  hdr.dataset.mb = on ? '0' : '';
+  void hdr.offsetHeight; hdr.classList.remove('notr');
+};
+addEventListener('scroll', () => { const y = scrollY; if (y > 60) setCompact(true); else if (y < 10) setCompact(false); }, {passive: true});
 let rz = 0;
 const ro = new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { if (D && $('#chart')) drawScatter(filtered()); }, 80); });
 ro.observe(document.body);
