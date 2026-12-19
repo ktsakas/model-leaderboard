@@ -555,7 +555,10 @@ function openFilters(){
 function filtersHtml(){
   const lang = S.type === 'language';
   const src = lang ? D.language : SUBS[S.type].flatMap(([k]) => D[S.type][k] || []);
-  const makers = [...new Set(src.map(x => x.maker))].sort((a, b) => a === 'Other' ? 1 : b === 'Other' ? -1 : a.localeCompare(b));
+  // Makers ordered by their best model's score for this model type, highest first; ties alphabetical, Other last.
+  const best = {};
+  src.forEach(x => { const v = lang ? Math.max(...x.efforts.map(e => e.ii ?? -Infinity)) : (x.elo ?? -Infinity); if (!(x.maker in best) || v > best[x.maker]) best[x.maker] = v; });
+  const makers = Object.keys(best).sort((a, b) => a === 'Other' ? 1 : b === 'Other' ? -1 : (best[b] - best[a]) || a.localeCompare(b));
   const seg = (k, l) => `<button class="chip" data-w="${k}" aria-pressed="${S.weights === k}">${l}</button>`;
   return `<h4>Maker</h4><div class="wrap">${makers.map(mk => `<button class="chip" data-mk="${esc(mk)}" aria-pressed="${S.makers.has(mk)}">${mkLogo(mk)}${esc(mk)}</button>`).join('')}</div>
     <h4>Weights</h4><div class="wrap">${seg('all', 'All')}${seg('open', 'Open')}${seg('closed', 'Closed')}</div>
