@@ -731,7 +731,14 @@ function peekSheet(){ const top = stack[stack.length - 1]; if (!top || !top.m) r
   // a tap on the card's name or numbers opens the whole page too
   sh.addEventListener('click', e => { if (sh.classList.contains('peek') && !e.target.closest('button') && e.target.closest('.m-head, .kpis, .sh h3')) expandSheet(); });
 })();
-function closeSheet(){ const t = stack.pop(); t && t.onBack && t.onBack(); paintSheet(); if (!stack.length) render(); }
+// Closing a model page leaves the page behind untouched (no redraw, so nothing flickers) unless a star changed while it was open.
+const starSig = () => [...S.my].sort().join(',');
+function closeSheet(){
+  const t = stack.pop(); t && t.onBack && t.onBack(); paintSheet();
+  if (stack.length) return;
+  if (t && t.m && t.sig === starSig()){ hideScrub(); return; }
+  render();
+}
 function closeAll(){ stack.length = 0; paintSheet(); render(); }
 
 // model page
@@ -747,10 +754,10 @@ function openModel(id, eff, peek, fromChart){
   const st = {eff: eff || (lang ? m.def : null), cmp: null};
   const key = S.type + ':' + id;
   const entry = {title: m.name, html: () => lang ? langPage(m, st) : mediaPage(m, st),
-    extra: '', st, m, key, peek: peek !== false}; // every model page opens as the card first; pulling up shows the whole page
+    extra: '', st, m, key, peek: peek !== false, sig: starSig()}; // every model page opens as the card first; pulling up shows the whole page
   // a tap on another model while a card is up swaps the card in one go
   const cur = stack[stack.length - 1];
-  if (cur && cur.m && cur.peek) stack.pop();
+  if (cur && cur.m && cur.peek){ stack.pop(); entry.sig = cur.sig; }
   stack.push(entry); paintSheet();
 }
 // Model page title row: name on one line, star at its right end.
