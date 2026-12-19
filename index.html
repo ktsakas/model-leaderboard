@@ -154,7 +154,7 @@ footer a{color:var(--mute)}
 .sheet::before{content:"";position:absolute;top:calc(var(--safe-t) + 5px);z-index:1;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line);opacity:0;transition:opacity .2s}
 .sheet.on.peek{transform:translateY(calc(100% - var(--peek, 320px)));border-radius:18px 18px 0 0;box-shadow:0 -8px 30px #0008}
 .sheet.peek::before,.sheet.model::before{opacity:1}.sheet.peek::before{top:6px}
-.sheet.model #shBack{display:none}.sheet.model .sh{min-height:44px;padding-left:16px;padding-right:16px;padding-top:calc(var(--safe-t) + 14px)}.sheet.model.peek .sh{padding-top:14px}
+.sheet.model #shBack{display:none}.sheet.model .sh{position:absolute;left:0;right:0;top:0;z-index:1;min-height:44px;padding:calc(var(--safe-t) + 14px) 16px 8px;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .15s}.sheet.model.titled .sh{opacity:1}.sheet.model .sb{padding-top:calc(var(--safe-t) + 20px)}.sheet.model.peek .sb{padding-top:20px}.sheet.model::before{z-index:2}
 .m-head .trow{display:flex;align-items:center;gap:6px}.m-head .trow h2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m-head .trow .star{flex:none;margin-right:-10px}
 .sheet.peek .sh{padding-top:14px;border-bottom-color:transparent}
 .sheet.peek .sb{overflow:hidden}
@@ -227,6 +227,17 @@ header.compact #sizebar .el button{font-size:11px;padding:0 2px}
 .star[aria-pressed=true] svg{fill:var(--rose);stroke:var(--rose)}
 .load{padding:60px 0;color:var(--mute);text-align:center}
 @media (min-width:700px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.sheet.model .kpis{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-top:12px}
+.sheet.model .kpi{border-radius:12px;padding:8px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet.model .kpi small{font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.sheet.model .kpi b{font-size:18px}
+.sheet.model .kpi em{font-size:10px;margin-left:2px}
+.sheet.model .kpi br{display:none}
+.etags{display:flex;gap:6px;margin:12px 0 0}
+.etags button{flex:1 1 0;min-width:0;height:30px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mute);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.etags button.def::after{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;margin-left:4px;vertical-align:middle;opacity:.7}
+.etags button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#111214}
+.sheet.model .m-head h2{font-size:24px}
 @media (prefers-reduced-motion:reduce){.sheet,.scrim,.ef,.eth{transition:none}}
 </style>
 </head>

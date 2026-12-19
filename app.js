@@ -644,8 +644,9 @@ function syncTitle(){
   const top = stack[stack.length - 1], t = $('#shT');
   if (!top || !t) return;
   const h = top.m ? $('#shB .m-head h2') : null;
-  if (!h){ t.style.opacity = '1'; return; }
+  if (!h){ t.style.opacity = '1'; $('#sheet').classList.remove('titled'); return; }
   const gone = h.getBoundingClientRect().bottom < $('#shB').getBoundingClientRect().top + 4;
+  $('#sheet').classList.toggle('titled', gone);
   t.style.transition = 'opacity .15s'; t.style.opacity = gone ? '1' : '0';
   t.setAttribute('aria-hidden', gone ? 'false' : 'true');
 }
@@ -721,21 +722,15 @@ function openModel(id, eff, peek){
 }
 // Model page title row: name on one line, star at its right end.
 const titleRow = (m, inner) => { const key = S.type + ':' + m.id; return `<div class="trow"><h2>${inner}</h2><button class="ib star" id="star" aria-pressed="${S.my.has(key)}" aria-label="Add to My models"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button></div>`; };
+// Effort levels as one slim row of short tags in the maker's colour; the chosen level is filled.
+const ESHORT = {'non-reasoning':'None', minimal:'Min', low:'L', medium:'M', high:'H', xhigh:'XH', max:'Max', 'default':'Default'};
 function effSlider(m, effs, e){
-  const n = effs.length;
-  if (n < 2) return `<div class="efx">${effs.map(x => `<button class="chip" data-eff="${x.e}" aria-pressed="true">${ELAB[x.e]}${x.e === m.def ? ' · default' : ''}</button>`).join('')}</div>`;
-  const idx = Math.max(0, effs.findIndex(x => x.e === e.e)), pct = i => i / (n - 1) * 100;
-  const nm = ELAB[e.e] + (e.e === m.def ? ' · default' : '');
-  return `<div class="eff" style="--ac:${mc(m.maker)}"><div class="eff-h"><span>Effort</span><b id="effName">${nm}</b></div>
-    <div class="eslide" id="eslide" role="slider" tabindex="0" aria-label="Effort level" aria-valuemin="0" aria-valuemax="${n - 1}" aria-valuenow="${idx}" aria-valuetext="${nm}" data-effs="${effs.map(x => x.e).join(',')}" data-def="${esc(m.def)}">
-      <div class="et"><i class="ef" style="width:${pct(idx)}%"></i>${effs.map((x, i) => `<span class="es${i <= idx ? ' on' : ''}" style="left:${pct(i)}%"></span>`).join('')}<span class="eth" style="left:${pct(idx)}%"></span></div>
-    </div>
-    <div class="el">${effs.map((x, i) => `<button data-eff="${x.e}" style="left:${pct(i)}%" aria-pressed="${i === idx}" tabindex="-1">${x.e === 'non-reasoning' ? 'None' : ELAB[x.e]}</button>`).join('')}</div></div>`;
+  return `<div class="etags" role="group" aria-label="Effort level" style="--ac:${mc(m.maker)}">${effs.map(x => `<button data-eff="${x.e}" class="${x.e === m.def ? 'def' : ''}" aria-pressed="${x.e === e.e}" aria-label="${ELAB[x.e]} effort${x.e === m.def ? ', default' : ''}">${ESHORT[x.e] || ELAB[x.e]}</button>`).join('')}</div>`;
 }
 function kpisHtml(e){
   const kp = (l, v, extra = '') => `<div class="kpi"><small>${l}</small><b>${v}</b>${extra}</div>`;
-  return kp('Intelligence', e.ii ?? '–') + kp('Time per task', mins(e.time)) +
-    kp('Cost per task', money(e.cost), e.costEst ? '<em>est.</em>' : '') + kp('Verbosity', toks(e.tok), e.tok != null ? '<em>tokens/task</em>' : '');
+  return kp('Intelligence', e.ii ?? '–') + kp('Time/task', mins(e.time)) +
+    kp('Cost/task', money(e.cost), e.costEst ? '<em>est.</em>' : '') + kp('Tokens/task', toks(e.tok));
 }
 function langPage(m, st){
   const e = m.efforts.find(x => x.e === st.eff) || m.efforts[0];
