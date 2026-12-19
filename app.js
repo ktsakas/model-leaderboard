@@ -119,18 +119,17 @@ function applyPreset(k){
   if (k !== 'all'){ S.makers.clear(); Object.assign(S, PRESETS[k]); }
   return true;
 }
-let lastPT = null;
-function placePThumb(){
+// The control is built once and updated in place, so the highlight slides from the old option to the new one.
+function placePThumb(instant){
   const seg = $('#pSeg'); if (!seg) return;
   const th = seg.querySelector('.pthumb'), b = seg.querySelector('[aria-checked=true]');
   if (!b || !b.offsetWidth) return;
-  const to = {x: b.offsetLeft, w: b.offsetWidth};
-  const put = p => { th.style.transform = `translateX(${p.x}px)`; th.style.width = p.w + 'px'; };
-  if (!lastPT){ th.style.transition = 'none'; put(to); th.offsetWidth; th.style.transition = ''; }
-  else { put(lastPT); requestAnimationFrame(() => requestAnimationFrame(() => put(to))); }
-  lastPT = to;
+  const go = () => { th.style.transform = `translateX(${b.offsetLeft}px)`; th.style.width = b.offsetWidth + 'px'; };
+  if (instant || !th.dataset.on){ th.style.transition = 'none'; go(); th.offsetWidth; th.style.transition = ''; th.dataset.on = 1; }
+  else go();
 }
-addEventListener('resize', () => { lastPT = null; placePThumb(); });
+addEventListener('resize', () => placePThumb(true));
+document.fonts && document.fonts.ready.then(() => placePThumb(true));
 const filterCount = () => S.makers.size + (S.weights !== 'all' ? 1 : 0) + (S.weights === 'open' && S.type === 'language' && S.sizeCap < 3 ? 1 : 0) + (S.pareto ? 1 : 0) + (S.onlyMy ? 1 : 0) + (S.type === 'language' && S.effort !== 'default' ? 1 : 0) + (S.hidden.size ? 1 : 0);
 
 // ---------- header ----------
@@ -142,10 +141,14 @@ function renderHeader(){
     sEl.hidden = false;
     sEl.innerHTML = subs.map(([k, l]) => `<button role="tab" data-sub="${k}" aria-selected="${S.sub[S.type] === k}">${esc(l)}</button>`).join('');
   } else { sEl.hidden = true; sEl.innerHTML = ''; }
-  const presets = [['all','All'],['frontier','Frontier'],['open','Open weights'],['my','My models']];
+  const presets = [['all','All'],['frontier','Frontier'],['open','Open weights'],['my','<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>Starred']];
   const n = filterCount(), ap = activePreset() || 'all';
-  $('#presets').innerHTML = `<button class="fbtn" id="bFilt" aria-label="Filters${n ? `, ${n} on` : ''}" aria-pressed="${n > 0}"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>${n ? `<span class="n">${n}</span>` : ''}</button>` +
-    `<div class="pseg" id="pSeg" role="radiogroup" aria-label="Show"><span class="pthumb"></span>${presets.map(([k, l]) => `<button role="radio" data-preset="${k}" aria-checked="${ap === k}">${esc(l)}</button>`).join('')}</div>`;
+  if (!$('#pSeg')) $('#presets').innerHTML = `<button class="fbtn" id="bFilt"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="n" hidden></span></button>` +
+    `<div class="pseg" id="pSeg" role="radiogroup" aria-label="Show"><span class="pthumb"></span>${presets.map(([k, l]) => `<button role="radio" data-preset="${k}" aria-checked="false">${l}</button>`).join('')}</div>`;
+  const fb = $('#bFilt'), fn = fb.querySelector('.n');
+  fb.setAttribute('aria-label', `Filters${n ? `, ${n} on` : ''}`); fb.setAttribute('aria-pressed', n > 0);
+  fn.hidden = !n; fn.textContent = n || '';
+  $('#pSeg').querySelectorAll('[data-preset]').forEach(b => b.setAttribute('aria-checked', b.dataset.preset === ap));
   placePThumb();
   let sb = $('#sizebar');
   if (!sb){ $('#presets').insertAdjacentHTML('afterend', '<div class="bar1 scroll" id="sizebar"></div>'); sb = $('#sizebar'); }

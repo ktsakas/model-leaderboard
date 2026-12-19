@@ -46,6 +46,9 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(var(--
 .pseg{position:relative;flex:1 0 auto;display:flex;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px;height:36px}
 .pseg button{position:relative;z-index:1;flex:1 1 auto;border:0;background:none;border-radius:999px;padding:0 9px;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap;transition:color .25s}
 .pseg button[aria-checked=true]{color:#111214}
+.pseg button{display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.pseg .star{width:13px;height:13px;fill:currentColor;flex:none}
+.fbtn .n[hidden]{display:none}
 .pthumb{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:999px;background:var(--rose);transition:transform .28s cubic-bezier(.2,.8,.2,1),width .28s cubic-bezier(.2,.8,.2,1)}
 @media (min-width:420px){.pseg button{font-size:14px;padding:0 12px}}
 .chip .n{background:var(--rose);color:#111214;border-radius:9px;font-size:11px;font-weight:700;padding:0 6px;line-height:18px}
