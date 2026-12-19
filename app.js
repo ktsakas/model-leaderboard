@@ -401,6 +401,8 @@ function paintSheet(){
   $('#sheet').classList.add('on'); $('#scrim').classList.add('on');
   if (top.m && S.type === 'language') drawEffortChart(top.m, top.st);
   clampMakers();
+  const ws = $('#wSeg');
+  if (ws) requestAnimationFrame(() => requestAnimationFrame(() => ws.style.setProperty('--i', ws.dataset.to)));
   syncTitle();
 }
 // Filters sheet: show five rows of Maker chips, then See all. A selected chip past row five opens the full list.
@@ -564,12 +566,12 @@ function openLog(){
 }
 
 // filters
-let mkAll = false;
+let mkAll = false, lastWi = -1;
 // Makers that have at least one model matching the Weights choice, for the current model type.
 const typeSrc = () => S.type === 'language' ? D.language : SUBS[S.type].flatMap(([k]) => D[S.type][k] || []);
 const weightMakers = () => new Set(typeSrc().filter(x => S.weights === 'open' ? x.open === true : S.weights === 'closed' ? x.open === false : true).map(x => x.maker));
 function openFilters(){
-  mkAll = false;
+  mkAll = false; lastWi = -1;
   sheet('Filters', filtersHtml, null, `<button class="chip" id="fReset" style="margin-right:6px">Reset</button>`);
 }
 function filtersHtml(){
@@ -581,8 +583,10 @@ function filtersHtml(){
   const openMk = new Set(src.filter(x => x.open === true).map(x => x.maker));
   const fit = weightMakers();
   const makers = Object.keys(best).filter(mk => fit.has(mk)).sort((a, b) => a === 'Other' ? 1 : b === 'Other' ? -1 : (best[b] - best[a]) || a.localeCompare(b));
-  const seg = (k, l) => `<button class="chip" data-w="${k}" aria-pressed="${S.weights === k}">${l}</button>`;
-  return `<h4>Weights</h4><div class="wrap">${seg('all', 'All')}${seg('open', 'Open')}${seg('closed', 'Closed')}</div>
+  const W = [['all', 'All'], ['open', 'Open'], ['closed', 'Closed']], wi = W.findIndex(([k]) => k === S.weights);
+  const wseg = `<div class="wseg" id="wSeg" role="radiogroup" aria-label="Weights" data-to="${wi}" style="--i:${lastWi < 0 ? wi : lastWi}"><span class="wthumb"></span>${W.map(([k, l]) => `<button role="radio" data-w="${k}" aria-checked="${S.weights === k}">${l}</button>`).join('')}</div>`;
+  lastWi = wi;
+  return `<h4>Weights</h4>${wseg}
     <h4>Maker</h4><div class="wrap" id="mkWrap">${makers.map(mk => `<button class="chip" data-mk="${esc(mk)}" aria-pressed="${S.makers.has(mk)}">${mkLogo(mk)}${esc(mk)}${openMk.has(mk) ? '<span style="margin-left:6px;font-size:11px;font-weight:500;opacity:.6">open</span>' : ''}</button>`).join('')}</div><button id="mkMore" hidden style="margin-top:10px;background:none;border:0;padding:4px 0;color:var(--rose);font-size:14px;font-weight:600">See all</button>
     ${lang && S.weights === 'open' ? `<h4>Model size</h4><div class="wrap">${CAPS.map(([l], k) => `<button class="chip" data-fcap="${k}" aria-pressed="${S.sizeCap === k}">${l}</button>`).join('')}</div>` : ''}
     ${lang ? `<h4>Effort level</h4><div class="wrap">${EFFORTS.map(([k, l]) => `<button class="chip" data-ef="${k}" aria-pressed="${S.effort === k}">${l}</button>`).join('')}</div>` : ''}
