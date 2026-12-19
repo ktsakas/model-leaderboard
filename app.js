@@ -113,10 +113,24 @@ function activePreset(){
   return null;
 }
 function applyPreset(k){
-  const was = activePreset();
-  S.makers.clear(); S.sizeCap = 3; S.weights = 'all'; S.pareto = false; S.onlyMy = false;
-  if (k !== was) Object.assign(S, PRESETS[k]);
+  // the bar is a segmented control: one option is always on; All clears what the presets set
+  if (k !== 'all' && k === activePreset()) return false;
+  S.sizeCap = 3; S.weights = 'all'; S.pareto = false; S.onlyMy = false;
+  if (k !== 'all'){ S.makers.clear(); Object.assign(S, PRESETS[k]); }
+  return true;
 }
+let lastPT = null;
+function placePThumb(){
+  const seg = $('#pSeg'); if (!seg) return;
+  const th = seg.querySelector('.pthumb'), b = seg.querySelector('[aria-checked=true]');
+  if (!b || !b.offsetWidth) return;
+  const to = {x: b.offsetLeft, w: b.offsetWidth};
+  const put = p => { th.style.transform = `translateX(${p.x}px)`; th.style.width = p.w + 'px'; };
+  if (!lastPT){ th.style.transition = 'none'; put(to); th.offsetWidth; th.style.transition = ''; }
+  else { put(lastPT); requestAnimationFrame(() => requestAnimationFrame(() => put(to))); }
+  lastPT = to;
+}
+addEventListener('resize', () => { lastPT = null; placePThumb(); });
 const filterCount = () => S.makers.size + (S.weights !== 'all' ? 1 : 0) + (S.weights === 'open' && S.type === 'language' && S.sizeCap < 3 ? 1 : 0) + (S.pareto ? 1 : 0) + (S.onlyMy ? 1 : 0) + (S.type === 'language' && S.effort !== 'default' ? 1 : 0) + (S.hidden.size ? 1 : 0);
 
 // ---------- header ----------
@@ -128,10 +142,11 @@ function renderHeader(){
     sEl.hidden = false;
     sEl.innerHTML = subs.map(([k, l]) => `<button role="tab" data-sub="${k}" aria-selected="${S.sub[S.type] === k}">${esc(l)}</button>`).join('');
   } else { sEl.hidden = true; sEl.innerHTML = ''; }
-  const presets = [['frontier','Frontier'],['open','Open weights'],['my','My models']];
-  const n = filterCount();
-  $('#presets').innerHTML = `<button class="chip f" id="bFilt" aria-pressed="${n > 0}">Filters${n ? `<span class="n">${n}</span>` : ''}</button>` +
-    presets.map(([k, l]) => `<button class="chip" data-preset="${k}" aria-pressed="${activePreset() === k}">${esc(l)}</button>`).join('');
+  const presets = [['all','All'],['frontier','Frontier'],['open','Open weights'],['my','My models']];
+  const n = filterCount(), ap = activePreset() || 'all';
+  $('#presets').innerHTML = `<button class="fbtn" id="bFilt" aria-label="Filters${n ? `, ${n} on` : ''}" aria-pressed="${n > 0}"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>${n ? `<span class="n">${n}</span>` : ''}</button>` +
+    `<div class="pseg" id="pSeg" role="radiogroup" aria-label="Show"><span class="pthumb"></span>${presets.map(([k, l]) => `<button role="radio" data-preset="${k}" aria-checked="${ap === k}">${esc(l)}</button>`).join('')}</div>`;
+  placePThumb();
   let sb = $('#sizebar');
   if (!sb){ $('#presets').insertAdjacentHTML('afterend', '<div class="bar1 scroll" id="sizebar"></div>'); sb = $('#sizebar'); }
   const showSz = S.type === 'language' && S.weights === 'open';
@@ -618,7 +633,7 @@ document.addEventListener('click', e => {
   if (t.id === 'shBack') return closeSheet();
   if (t.id === 'reset'){ S.zoom = null; return drawScatter(filtered()); }
   if (t.id === 'bPick') return openPicker();
-  if (t.dataset.preset){ applyPreset(t.dataset.preset); S.zoom = null; save(); return render(); }
+  if (t.dataset.preset){ if (!applyPreset(t.dataset.preset)) return; S.zoom = null; save(); return render(); }
   if (t.dataset.sub){ S.sub[S.type] = t.dataset.sub; S.zoom = null; S.showAll = {}; save(); return render(); }
   if (t.dataset.cap != null){ szSet($('#szslide'), +t.dataset.cap); szCommit(+t.dataset.cap); return; }
   if (t.id === 'bEffL'){ S.effLines = !S.effLines; S.zoom = null; save(); return render(); }
