@@ -419,7 +419,8 @@ function drawScatter(rows){
   for (const r of fr) dots += `<circle data-k="${esc(r.key)}" cx="${X(xOf(r)).toFixed(1)}" cy="${Y(r.score).toFixed(1)}" r="5.4" fill="${mc(r.maker)}" stroke="var(--card)" stroke-width="1.5"/>`;
   // No text labels on the chart: tap or press a dot to see which model it is.
   const labs = '';
-  svg.innerHTML = `<defs>${clip}</defs>${g}<g clip-path="url(#cp)">${dots}${labs}</g><g id="xh" style="display:none"><line id="xv" class="grid" stroke="var(--rose)"/><line id="xhz" class="grid" stroke="var(--rose)"/><circle id="xc" r="9" fill="none" stroke="var(--ink)" stroke-width="2"/></g>`;
+  // The crosshair sits under the dots, so the selected dot is drawn in front of its two lines.
+  svg.innerHTML = `<defs>${clip}</defs>${g}<g id="xh" style="display:none"><line id="xv" class="grid" stroke="var(--rose)"/><line id="xhz" class="grid" stroke="var(--rose)"/><circle id="xc" r="9" fill="none" stroke="var(--ink)" stroke-width="2"/></g><g clip-path="url(#cp)">${dots}${labs}</g>`;
   SC = {pts: pts.concat(vpts.filter(v => !pts.some(r => r.key === v.key))), X, Y, d, base, W, H, M, inView};
   glideDots(svg, fr.map(r => [r.key, X(xOf(r)), Y(r.score)]));
 }
