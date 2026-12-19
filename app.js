@@ -620,7 +620,8 @@ function paintSheet(){
   const top = stack[stack.length - 1];
   const sh = $('#sheet'), sc = $('#scrim');
   sh.style.transform = ''; sh.style.transition = '';
-  if (!top){ sh.classList.remove('on', 'peek', 'model'); sc.classList.remove('on', 'peek'); return; }
+  // on close only 'on' goes: the card slides down from where it was and the see-through backdrop stays see-through (no dark flash)
+  if (!top){ sh.classList.remove('on'); sc.classList.remove('on'); return; }
   sh.classList.toggle('peek', !!top.peek); sc.classList.toggle('peek', !!top.peek); sh.classList.toggle('model', !!top.m);
   $('#shT').textContent = top.title;
   $('#shX').innerHTML = top.extra || '';
