@@ -201,7 +201,7 @@ function render(){
   $('#main').innerHTML = `
     <section class="hero"><h2>${h2}</h2>${sub ? `<p>${sub}</p>` : ''}
       <div class="stamp"><i></i>Updated ${esc(updatedLabel())} · ${rows.length} of ${all} ${lang ? 'models' : 'models'}${effNote ? ' ' + effNote : ''}</div></section>
-    <section class="card">
+    <section class="card scard">
       <div class="ch"><h3>${yName} vs ${lang && S.axis === 'time' ? 'time' : 'price'}</h3>${effTog}${xTog}</div>
       <div class="chart" id="chart"><svg id="sc" role="img" aria-label="${esc(yName)} against ${lang && S.axis === 'time' ? 'time per task' : 'price'}, log scale"></svg>
         <div class="tip" id="tip"></div><button class="chip reset" id="reset">Reset</button></div>
@@ -238,7 +238,7 @@ function niceLogTicks(a, b){
 function drawScatter(rows){
   const svg = $('#sc'), box = $('#chart');
   const W = box.clientWidth, H = Math.round(Math.min(Math.max(window.innerHeight * 0.5, 280), 480));
-  const M = {l: 38, r: 14, t: 14, b: 34};
+  const M = {l: 6, r: 6, t: 14, b: 34}; // edge to edge: y numbers sit inside the plot
   const pts = rows.filter(r => xOf(r) > 0 && r.score != null);
   const vgroups = [];
   if (S.type === 'language' && S.effLines){
@@ -265,11 +265,11 @@ function drawScatter(rows){
   const ystep = (() => { const span = d.y1 - d.y0; const raw = span / 5; const p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].map(m => m * p).find(s => s >= raw); })();
   let g = '';
   for (let v = Math.ceil(d.y0 / ystep) * ystep; v <= d.y1; v += ystep)
-    g += `<line class="grid" x1="${M.l}" x2="${W - M.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${M.l - 6}" y="${Y(v) + 4}" text-anchor="end">${+v.toFixed(2)}</text>`;
+    g += `<line class="grid" x1="${M.l}" x2="${W - M.r}" y1="${Y(v)}" y2="${Y(v)}"/>${Y(v) > M.t + 10 ? `<text class="yl" x="${M.l + 4}" y="${Y(v) - 4}">${+v.toFixed(2)}</text>` : ''}`;
   for (const lv of niceLogTicks(d.x0, d.x1)){
     const v = 10 ** lv, x = X(v);
     const lab = S.type === 'language' && S.axis === 'time' ? (v < 1 ? v.toFixed(1) : Math.round(v)) + 'm' : v < 1 ? '$' + +v.toPrecision(1) : '$' + Math.round(v);
-    g += `<line class="grid" x1="${x}" x2="${x}" y1="${M.t}" y2="${H - M.b}" stroke-dasharray="2 4"/><text x="${x}" y="${H - M.b + 16}" text-anchor="middle">${lab}</text>`;
+    g += `<line class="grid" x1="${x}" x2="${x}" y1="${M.t}" y2="${H - M.b}" stroke-dasharray="2 4"/><text x="${x}" y="${H - M.b + 16}" text-anchor="${x < M.l + 18 ? 'start' : x > W - M.r - 18 ? 'end' : 'middle'}">${lab}</text>`;
   }
   const xl = S.type === 'language' ? (S.axis === 'time' ? 'Time per task, log scale' : 'Cost per task, log scale') : 'Price ' + UNIT[S.type] + ', log scale';
   g += `<text x="${W - M.r}" y="${H - 4}" text-anchor="end">${esc(xl)}</text>`;
@@ -314,9 +314,20 @@ function nearest(px, py, maxD = Infinity){
   }
   return best;
 }
+// scrubbing follows the finger left to right: nearest by x, with height only breaking ties
+function nearestX(px, py){
+  if (!SC) return null;
+  let best = null, bd = Infinity;
+  for (const r of SC.pts){
+    if (!SC.inView(r)) continue;
+    const dd = Math.abs(SC.X(xOf(r)) - px) + Math.abs(SC.Y(r.score) - py) * 0.02;
+    if (dd < bd){ bd = dd; best = r; }
+  }
+  return best;
+}
 let snapKey = null;
 function showScrub(px, py){
-  const r = nearest(px, py);
+  const r = nearestX(px, py);
   if (!r) return;
   const x = SC.X(xOf(r)), y = SC.Y(r.score);
   const xh = $('#xh'); xh.style.display = '';
