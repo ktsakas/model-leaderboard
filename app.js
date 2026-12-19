@@ -184,7 +184,7 @@ function render(){
     if (near && near.key !== top.key){
       const xv = lang && S.axis === 'time' ? mins(near.time) + ' a task' : money(near.cost) + (lang ? ' a task' : ' ' + UNIT[S.type]);
       sub = `${esc(near.name)}${near.eff && near.eff !== 'default' ? ' (' + ELAB[near.eff] + ')' : ''} is within ${top.score - near.score} points for ${xv}.`;
-    } else sub = 'It is also on the price frontier.';
+    } else sub = `Nothing ${lang && S.axis === 'time' ? 'faster' : 'cheaper'} comes within ${lang ? 8 : 40} points.`;
   }
   const effNote = lang ? (S.effort === 'default' ? 'at API default effort' : S.effort === 'all' ? 'at every effort level' : 'at ' + EFFORTS.find(e => e[0] === S.effort)[1] + ' effort') : '';
   const yName = lang ? 'Intelligence Index' : 'Arena Elo';
