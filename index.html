@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Model leaderboard</title>
 <meta name="claude:search" content="A phone-first leaderboard of AI models that plots intelligence against price or time per task, with a Pareto frontier, filters by maker, open weights, size and effort level, and a page per model with per-effort numbers. It also ranks image, video and speech models by arena Elo against price, and keeps a changelog of new models. Similar to Artificial Analysis, as a clean mobile web app.">
-<meta name="theme-color" content="#111214">
+<meta name="theme-color" content="#050506">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#111214;--card:#1a1c1f;--card2:#24272b;--line:#30343a;--ink:#fff;--mute:#a9afb7;--faint:#70777f;--rose:#f5b14c;--dusk:#6f8fa6;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:dark;--bg:#050506;--card:#0f1012;--card2:#1a1c1f;--line:#2a2d32;--ink:#fff;--mute:#a9afb7;--faint:#70777f;--rose:#f5b14c;--dusk:#6f8fa6;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:120px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -42,7 +42,7 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(var(--
 .fbtn svg{width:18px;height:18px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round}
 .fbtn[aria-pressed=true]{background:var(--rose);border-color:var(--rose)}
 .fbtn[aria-pressed=true] svg{stroke:#111214}
-.fbtn .n{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:#111214;color:var(--rose);border:1px solid var(--rose);font-size:11px;font-weight:700;line-height:16px;padding:0 4px;text-align:center}
+.fbtn .n{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--bg);color:var(--rose);border:1px solid var(--rose);font-size:11px;font-weight:700;line-height:16px;padding:0 4px;text-align:center}
 .pseg{position:relative;overflow:hidden;flex:1 0 auto;display:flex;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px;height:36px}
 .pseg button{position:relative;z-index:1;flex:1 1 auto;border:0;background:none;border-radius:999px;padding:0 9px;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap;transition:color .25s}
 .pseg button[aria-checked=true]{color:#111214}
@@ -125,7 +125,7 @@ main{padding:0 16px calc(32px + var(--safe-b));max-width:860px;margin:0 auto}
 .bars .gi{display:grid;place-items:center;width:24px;height:24px;margin:-4px 0;border:0;background:none;padding:0;border-radius:50%}
 .bars .gi svg{width:14px;height:14px;fill:none;stroke:var(--faint);stroke-width:2;stroke-linecap:round}
 .bars .gi[aria-expanded=true] svg{stroke:var(--rose)}
-.bars .gtip{position:absolute;left:0;top:calc(100% + 4px);z-index:3;max-width:min(280px,80vw);background:var(--ink);color:#111214;border-radius:12px;padding:8px 10px;font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;line-height:1.35;box-shadow:0 6px 24px #0008}
+.bars .gtip{position:absolute;left:0;top:calc(100% + 4px);z-index:3;max-width:min(280px,80vw);background:var(--card2);color:var(--ink);border:1px solid #ffffff38;border-radius:12px;padding:8px 10px;font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;line-height:1.35;box-shadow:0 6px 24px #0008}
 .pk{flex:0 4 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:8px;font-size:11px;font-weight:600;color:var(--rose);border:1px solid color-mix(in oklab,var(--rose) 45%,transparent);border-radius:999px;padding:0 7px;line-height:18px;white-space:nowrap}
 .starempty p{margin:0 0 10px;color:var(--mute);font-size:15px}
 .cempty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px}
@@ -138,7 +138,7 @@ main{padding:0 16px calc(32px + var(--safe-b));max-width:860px;margin:0 auto}
 .pkq summary::-webkit-details-marker{display:none}
 .pkq summary svg{width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:1.8;stroke-linecap:round}
 .pkq[open] summary svg{stroke:var(--rose)}
-.pkt{position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);width:min(260px,80vw);background:var(--ink);color:#111214;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.35;text-align:left;box-shadow:0 6px 24px #0008;z-index:2}
+.pkt{position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);width:min(260px,80vw);background:var(--card2);color:var(--ink);border:1px solid #ffffff38;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.35;text-align:left;box-shadow:0 6px 24px #0008;z-index:2}
 .pickbtn{background:var(--rose);border-color:var(--rose);color:#111214;font-weight:600;margin-top:4px}
 .newdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--rose);margin-left:6px;vertical-align:middle}
 .more{border:0;background:none;color:var(--rose);font-weight:600;font-size:14px;padding:10px 2px;min-height:44px}
@@ -194,7 +194,7 @@ footer a{color:var(--mute)}
 .et{position:relative;flex:1;height:6px;border-radius:3px;background:var(--card2)}
 .ef{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--ac,var(--rose));transition:width .18s ease}
 .es{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:var(--dusk);transform:translate(-50%,-50%)}
-.es.on{background:#111214;box-shadow:0 0 0 2px var(--ac,var(--rose))}
+.es.on{background:var(--bg);box-shadow:0 0 0 2px var(--ac,var(--rose))}
 .eth{position:absolute;top:50%;width:26px;height:26px;border-radius:50%;background:var(--ink);box-shadow:0 2px 8px #0008;transform:translate(-50%,-50%);transition:left .18s ease}
 .el{position:relative;height:28px;margin:0 28px}
 .el button{position:absolute;top:0;transform:translateX(-50%);border:0;background:none;padding:2px;font-size:12px;color:var(--faint);white-space:nowrap}
