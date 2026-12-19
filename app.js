@@ -208,6 +208,13 @@ function editorialPicks(){
   return out;
 }
 let PICKS = new Map();
+const STAR_GROUPS = [
+  ['Flagships', l => !!l && / flagship$/.test(l)],
+  ['Open', l => l === 'Best open weights'],
+  ['By size', l => !!l && /^Best up to /.test(l)],
+  ['Cheap', l => !!l && /^Best under /.test(l)],
+  ['Your stars', l => !l]
+];
 // Unstarred from the Starred list: gone from the chart at once, dimmed in the lists with an Undo countdown, then removed.
 const PEND = new Map(); let pendTick = 0;
 const pendLeft = k => Math.max(1, Math.ceil((PEND.get(k) - Date.now()) / 1000));
@@ -264,15 +271,17 @@ function render(){
   const lrows = S.onlyMy && PEND.size ? withPending() : rows;
   // With nothing starred the page keeps its usual layout; the empty chart holds the way in.
   const emptyStar = S.onlyMy && !starredHere() && !lrows.length;
-  if (emptyStar){ h2 = 'No starred models yet'; sub = ''; }
+  // Once the last star is gone the chart shows its empty state at once, while the lists below still hold the Undo rows.
+  const noStars = S.onlyMy && !starredHere();
+  if (noStars){ h2 = 'No starred models yet'; sub = ''; }
   $('#main').innerHTML = `
     <section class="hero"><h2>${h2}</h2>${sub ? `<p>${sub}</p>` : ''}
       <div class="stamp"><i></i>Updated ${esc(updatedLabel())}</div></section>
     <section class="card scard">
       <div class="ch"><h3>${yName} vs ${lang && S.axis === 'time' ? 'time' : 'price'}</h3>${effTog}${xTog}</div>
       <div class="chart" id="chart"><svg id="sc" role="img" aria-label="${esc(yName)} against ${lang && S.axis === 'time' ? 'time per task' : 'price'}, log scale"></svg>
-        <div class="tip" id="tip"></div><button class="chip reset" id="reset">Reset</button>${emptyStar ? `<div class="cempty"><p>${lang ? 'Star a model to add it to this page<br>or' : 'Star a model to add it to this page'}</p>${lang ? `<div class="pkrow"><button class="chip pickbtn" id="bPicks">Start with editorial picks</button><details class="pkq"><summary aria-label="What are the editorial picks?" title="What are the editorial picks?"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></summary><div class="pkt">Each pick is the best at something: the top labs' flagships, the best open model, the best small ones and the best cheap one.</div></details></div>` : ''}</div>` : ''}</div>
-      <p class="hint"${emptyStar ? ' hidden' : ''}>Press and hold to read a dot, pinch to zoom, tap to open.${lang ? '' : ' Generation time isn’t published for these models, so only price is plotted.'}</p>
+        <div class="tip" id="tip"></div><button class="chip reset" id="reset">Reset</button>${noStars ? `<div class="cempty"><div class="cebox"><p>${lang ? 'Star a model to add it to this page</p><p class="cor">OR' : 'Star a model to add it to this page'}</p>${lang ? `<div class="pkrow"><button class="chip pickbtn" id="bPicks">Start with editorial picks</button></div>` : ''}</div></div>` : ''}</div>
+      <p class="hint"${noStars ? ' hidden' : ''}>Press and hold to read a dot, pinch to zoom, tap to open.${lang ? '' : ' Generation time isn’t published for these models, so only price is plotted.'}</p>
     </section>
     ${emptyStar ? '' : sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows, k, title, get, sort, fmt, picker, i)).join('')}
     <footer>Numbers from <a href="${esc(D.source.url)}">${esc(D.source.name)}</a>, updated ${esc(updatedLabel())}. ${lang ? esc(D.notes.language) : 'Prices are each maker’s API list price.'} Colours show each maker; larger dots and the dashed line mark the price frontier: no other model is both cheaper and higher scoring.</footer>`;
@@ -301,13 +310,17 @@ function barSection(rows, k, title, get, sort, fmt, picker, i){
   const unstar = S.onlyMy && k === 'score';
   const pend = r => S.onlyMy && PEND.has(S.type + ':' + r.id);
   const usBtn = r => unstar && pend(r) ? `<span class="und" role="button" data-undo="${esc(S.type + ':' + r.id)}" aria-label="Undo unstar ${esc(r.name)}">Undo<span class="cd">${pendLeft(S.type + ':' + r.id)}s</span></span>` : unstar ? `<span class="us" role="button" data-unstar="${esc(S.type + ':' + r.id)}" aria-label="Unstar ${esc(r.name)}" title="Unstar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></span>` : '';
-  return `<section class="card"><div class="ch"><h3>${esc(title)}</h3>${picker ? `<button class="chip pick" id="bPick">Choose models</button>` : ''}</div>
-    <div class="bars" id="bars-${i}">${shown.map(r => {
+  const rowHtml = r => {
       const v = get(r), w = Math.max(2, (v - lo) / (max - lo) * 100);
-      return `<button class="row${r.front ? ' fr' : ''}${unstar ? ' st' : ''}${pend(r) ? ' pend' : ''}" data-open="${esc(r.id)}">${PICKS.has(r.id) ? `<span class="nm hp">${mkLogo(r.maker)}<span class="nmt">${esc(r.name)}${effTag(r)}</span><span class="pk">${esc(PICKS.get(r.id))}</span></span>` : `<span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>`}
+      return `<button class="row${r.front ? ' fr' : ''}${unstar ? ' st' : ''}${pend(r) ? ' pend' : ''}" data-open="${esc(r.id)}"><span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>
         <span class="v">${esc(fmt(v))}${k === 'cost' && r.costEst ? '<small>est.</small>' : ''}</span>${usBtn(r)}<span class="tr"><i style="width:${w.toFixed(1)}%;background:${mc(r.maker)}"></i></span></button>`;
-    }).join('') || '<div class="empty">No numbers for these models.</div>'}</div>
-    ${list.length > 12 ? `<button class="more" data-more="${k}">${open ? 'Show fewer' : 'Show all ' + list.length}</button>` : ''}</section>`;
+  };
+  // On Starred, the main ranking groups models under what each editorial pick is best at; the rest sit under "Your stars".
+  const groups = unstar && list.some(r => PICKS.has(r.id)) ? STAR_GROUPS.map(([g, test]) => [g, list.filter(r => test(PICKS.get(r.id)))]).filter(([, rs]) => rs.length) : null;
+  const body = groups ? groups.map(([g, rs]) => `<div class="grp">${g}</div>${rs.map(rowHtml).join('')}`).join('') : shown.map(rowHtml).join('');
+  return `<section class="card"><div class="ch"><h3>${esc(title)}</h3>${picker ? `<button class="chip pick" id="bPick">Choose models</button>` : ''}</div>
+    <div class="bars" id="bars-${i}">${body || '<div class="empty">No numbers for these models.</div>'}</div>
+    ${!groups && list.length > 12 ? `<button class="more" data-more="${k}">${open ? 'Show fewer' : 'Show all ' + list.length}</button>` : ''}</section>`;
 }
 
 // ---------- scatter ----------
@@ -336,6 +349,15 @@ function drawScatter(rows){
   const vpts = vgroups.flat();
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
   $('#reset').style.display = S.zoom ? 'block' : 'none';
+  if (!pts.length && box.querySelector('.cempty')){
+    // Empty Starred chart keeps its usual grid so it still reads as a chart waiting for dots.
+    let eg = '';
+    for (let k = 0; k <= 5; k++){ const y = M.t + k * (H - M.t - M.b) / 5; eg += `<line class="grid" x1="${M.l}" x2="${W - M.r}" y1="${y}" y2="${y}"/>`; }
+    for (let k = 1; k <= 5; k++){ const x = M.l + k * (W - M.l - M.r) / 6; eg += `<line class="grid" x1="${x}" x2="${x}" y1="${M.t}" y2="${H - M.b}" stroke-dasharray="2 4"/>`; }
+    const exl = S.type === 'language' ? (S.axis === 'time' ? 'Time per task (log scale)' : 'Cost per task (log scale)') : 'Price ' + UNIT[S.type] + ' (log scale)';
+    eg += `<text x="${W - M.r}" y="${H - 4}" text-anchor="end">${esc(exl)}</text>`;
+    svg.innerHTML = eg; SC = null; prevDots = new Map(); glideNext = false; return;
+  }
   if (!pts.length){ svg.innerHTML = box.querySelector('.cempty') ? '' : `<text x="${W/2}" y="${H/2}" text-anchor="middle">No priced models to plot</text>`; SC = null; prevDots = new Map(); glideNext = false; return; }
   const ext = pts.concat(vpts);
   const lx = ext.map(r => Math.log10(xOf(r))), ys = ext.map(r => r.score);
@@ -707,7 +729,7 @@ function openSearch(){
     : [...new Map(SUBS[S.type].flatMap(([k]) => D[S.type][k] || []).map(r => [r.id, r])).values()].map(r => ({id: r.id, name: r.name, maker: r.maker, s: r.elo}));
   list.sort((a, b) => (b.s ?? 0) - (a.s ?? 0));
   const draw = q => list.filter(x => !q || (x.name + ' ' + x.maker).toLowerCase().includes(q)).slice(0, 80)
-    .map(x => `<button class="li" data-open="${esc(x.id)}">${mkLogo(x.maker)}<span class="t">${esc(x.name)}${isNew(x.rel) ? '<span class="newdot"></span>' : ''}<small>${esc(x.maker)}</small></span><span class="s">${x.s ?? '–'}</span></button>`).join('') || '<div class="empty">No model by that name.</div>';
+    .map(x => { const k = S.type + ':' + x.id, on = S.my.has(k); return `<div class="lir"><button class="li" data-open="${esc(x.id)}">${mkLogo(x.maker)}<span class="t">${esc(x.name)}${isNew(x.rel) ? '<span class="newdot"></span>' : ''}<small>${esc(x.maker)}</small></span><span class="s">${x.s ?? '–'}</span></button><button class="ib star" data-sstar="${esc(k)}" aria-pressed="${on}" aria-label="${on ? 'Remove from' : 'Add to'} My models: ${esc(x.name)}"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button></div>`; }).join('') || '<div class="empty">No model by that name.</div>';
   sheet('Search ' + $('#type').selectedOptions[0].text.toLowerCase() + ' models', `<input class="search" id="q" type="search" placeholder="Model or maker" autocomplete="off" enterkeyhint="search"><div id="ql">${draw('')}</div>`);
   const q = $('#q'); q.focus();
   q.addEventListener('input', () => { $('#ql').innerHTML = draw(q.value.trim().toLowerCase()); });
@@ -773,6 +795,8 @@ document.addEventListener('click', e => {
   const ud = e.target.closest('[data-undo]');
   if (ud){ e.preventDefault(); e.stopPropagation(); PEND.delete(ud.dataset.undo); S.my.add(ud.dataset.undo); S.zoom = null; save(); const y = scrollY; render(); scrollTo(0, y); return; }
   if (us){ e.preventDefault(); e.stopPropagation(); S.my.delete(us.dataset.unstar); PEND.set(us.dataset.unstar, Date.now() + 5000); pendLoop(); S.zoom = null; save(); const y = scrollY; render(); scrollTo(0, y); return; }
+  const ss = e.target.closest('[data-sstar]');
+  if (ss){ const k = ss.dataset.sstar, nm = ss.getAttribute('aria-label').split(': ').slice(1).join(': '); S.my.has(k) ? S.my.delete(k) : S.my.add(k); PEND.delete(k); S.zoom = null; save(); const on = S.my.has(k); ss.setAttribute('aria-pressed', on); ss.setAttribute('aria-label', (on ? 'Remove from' : 'Add to') + ' My models: ' + nm); return; }
   const t = e.target.closest('button, [data-eff]');
   if (!t) return;
   const top = stack[stack.length - 1];
