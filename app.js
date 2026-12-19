@@ -135,6 +135,9 @@ function placePThumb(instant){
   else go();
 }
 addEventListener('resize', () => placePThumb(true));
+// the page's scrollbar coming or going changes the control's width without a window resize, so watch the control itself
+let psW = 0;
+const psRO = new ResizeObserver(es => { const w = es[0].contentRect.width; if (w !== psW){ psW = w; placePThumb(true); } });
 document.fonts && document.fonts.ready.then(() => placePThumb(true));
 const filterCount = () => S.makers.size + (S.weights !== 'all' ? 1 : 0) + (S.weights === 'open' && S.type === 'language' && S.sizeCap < 3 ? 1 : 0) + (S.pareto ? 1 : 0) + (S.onlyMy ? 1 : 0) + (S.type === 'language' && S.effort !== 'default' ? 1 : 0) + (S.hidden.size ? 1 : 0);
 
@@ -151,6 +154,7 @@ function renderHeader(){
   const n = filterCount(), ap = activePreset() || 'all';
   if (!$('#pSeg')) $('#presets').innerHTML = `<button class="fbtn" id="bFilt"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="n" hidden></span></button>` +
     `<div class="pseg" id="pSeg" role="radiogroup" aria-label="Show"><span class="pthumb"></span>${presets.map(([k, l]) => `<button role="radio" data-preset="${k}" aria-checked="false">${l}</button>`).join('')}</div>`;
+  if (!$('#pSeg').dataset.ro){ $('#pSeg').dataset.ro = 1; psRO.observe($('#pSeg')); }
   const fb = $('#bFilt'), fn = fb.querySelector('.n');
   fb.setAttribute('aria-label', `Filters${n ? `, ${n} on` : ''}`); fb.setAttribute('aria-pressed', n > 0);
   fn.hidden = !n; fn.textContent = n || '';
@@ -198,6 +202,25 @@ function editorialPicks(){
   return out;
 }
 let PICKS = new Map();
+// Unstarred from the Starred list: gone from the chart at once, dimmed in the lists with an Undo countdown, then removed.
+const PEND = new Map(); let pendTick = 0;
+const pendLeft = k => Math.max(1, Math.ceil((PEND.get(k) - Date.now()) / 1000));
+function withPending(){
+  const add = [...PEND.keys()].filter(k => !S.my.has(k));
+  add.forEach(k => S.my.add(k)); const r = filtered(); add.forEach(k => S.my.delete(k)); return r;
+}
+function pendLoop(){
+  if (pendTick) return;
+  pendTick = setInterval(() => {
+    const now = Date.now(); let gone = false;
+    for (const [k, t] of PEND){
+      if (t <= now){ PEND.delete(k); gone = true; }
+      else document.querySelectorAll('[data-undo]').forEach(el => { if (el.dataset.undo === k) el.querySelector('.cd').textContent = pendLeft(k) + 's'; });
+    }
+    if (!PEND.size){ clearInterval(pendTick); pendTick = 0; }
+    if (gone){ const y = scrollY; render(); scrollTo(0, y); }
+  }, 250);
+}
 const starredHere = () => [...S.my].some(k => k.startsWith(S.type + ':'));
 
 // ---------- page ----------
@@ -232,7 +255,8 @@ function render(){
     ['cost','Price ' + UNIT[S.type], r => r.cost, (a, b) => a.cost - b.cost, v => money(v), false]
   ];
   PICKS = S.onlyMy ? editorialPicks() : new Map();
-  if (S.onlyMy && !starredHere()){
+  const lrows = S.onlyMy && PEND.size ? withPending() : rows;
+  if (S.onlyMy && !starredHere() && !lrows.length){
     $('#main').innerHTML = `<section class="hero"><h2>No starred models yet</h2></section>
       <section class="card starempty"><p>Tap the star on a model's page to keep it here.</p>${lang ? `<p>Or start with a few picks, each the best at something: the top labs' flagships, the best open model, the best small ones and the best cheap one.</p><button class="chip pickbtn" id="bPicks">Start with editorial picks</button>` : ''}</section>`;
     prevDots = new Map(); placeXThumb(); return;
@@ -246,7 +270,7 @@ function render(){
         <div class="tip" id="tip"></div><button class="chip reset" id="reset">Reset</button></div>
       <p class="hint">Press and hold to read a dot, pinch to zoom, tap to open.${lang ? '' : ' Generation time isn’t published for these models, so only price is plotted.'}</p>
     </section>
-    ${sections.map(([k, title, get, sort, fmt, picker], i) => barSection(rows, k, title, get, sort, fmt, picker, i)).join('')}
+    ${sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows, k, title, get, sort, fmt, picker, i)).join('')}
     <footer>Numbers from <a href="${esc(D.source.url)}">${esc(D.source.name)}</a>, updated ${esc(updatedLabel())}. ${lang ? esc(D.notes.language) : 'Prices are each maker’s API list price.'} Colours show each maker; larger dots and the dashed line mark the price frontier: no other model is both cheaper and higher scoring.</footer>`;
   fitHero(); glideNext = true; drawScatter(rows); placeXThumb();
 }
@@ -271,11 +295,12 @@ function barSection(rows, k, title, get, sort, fmt, picker, i){
   const effTag = r => r.eff && r.eff !== 'default' ? `<small>${ELAB[r.eff]}</small>` : '';
   // On the Starred view the main ranking gets a filled star on each row; tapping it unstars the model.
   const unstar = S.onlyMy && k === 'score';
-  const usBtn = r => unstar ? `<span class="us" role="button" data-unstar="${esc(S.type + ':' + r.id)}" aria-label="Unstar ${esc(r.name)}" title="Unstar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></span>` : '';
+  const pend = r => S.onlyMy && PEND.has(S.type + ':' + r.id);
+  const usBtn = r => unstar && pend(r) ? `<span class="und" role="button" data-undo="${esc(S.type + ':' + r.id)}" aria-label="Undo unstar ${esc(r.name)}">Undo<span class="cd">${pendLeft(S.type + ':' + r.id)}s</span></span>` : unstar ? `<span class="us" role="button" data-unstar="${esc(S.type + ':' + r.id)}" aria-label="Unstar ${esc(r.name)}" title="Unstar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></span>` : '';
   return `<section class="card"><div class="ch"><h3>${esc(title)}</h3>${picker ? `<button class="chip pick" id="bPick">Choose models</button>` : ''}</div>
     <div class="bars" id="bars-${i}">${shown.map(r => {
       const v = get(r), w = Math.max(2, (v - lo) / (max - lo) * 100);
-      return `<button class="row${r.front ? ' fr' : ''}${unstar ? ' st' : ''}" data-open="${esc(r.id)}">${PICKS.has(r.id) ? `<span class="nm hp">${mkLogo(r.maker)}<span class="nmt">${esc(r.name)}${effTag(r)}</span><span class="pk">${esc(PICKS.get(r.id))}</span></span>` : `<span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>`}
+      return `<button class="row${r.front ? ' fr' : ''}${unstar ? ' st' : ''}${pend(r) ? ' pend' : ''}" data-open="${esc(r.id)}">${PICKS.has(r.id) ? `<span class="nm hp">${mkLogo(r.maker)}<span class="nmt">${esc(r.name)}${effTag(r)}</span><span class="pk">${esc(PICKS.get(r.id))}</span></span>` : `<span class="nm">${mkLogo(r.maker)}${esc(r.name)}${effTag(r)}${isNew(r.released) ? '<span class="newdot" title="New this week"></span>' : ''}</span>`}
         <span class="v">${esc(fmt(v))}${k === 'cost' && r.costEst ? '<small>est.</small>' : ''}</span>${usBtn(r)}<span class="tr"><i style="width:${w.toFixed(1)}%;background:${mc(r.maker)}"></i></span></button>`;
     }).join('') || '<div class="empty">No numbers for these models.</div>'}</div>
     ${list.length > 12 ? `<button class="more" data-more="${k}">${open ? 'Show fewer' : 'Show all ' + list.length}</button>` : ''}</section>`;
@@ -741,7 +766,9 @@ function openPicker(){
 function refresh(){ save(); if (stack.length) paintSheet(); else render(); }
 document.addEventListener('click', e => {
   const us = e.target.closest('[data-unstar]');
-  if (us){ e.preventDefault(); e.stopPropagation(); S.my.delete(us.dataset.unstar); S.zoom = null; save(); const y = scrollY; render(); scrollTo(0, y); return; }
+  const ud = e.target.closest('[data-undo]');
+  if (ud){ e.preventDefault(); e.stopPropagation(); PEND.delete(ud.dataset.undo); S.my.add(ud.dataset.undo); S.zoom = null; save(); const y = scrollY; render(); scrollTo(0, y); return; }
+  if (us){ e.preventDefault(); e.stopPropagation(); S.my.delete(us.dataset.unstar); PEND.set(us.dataset.unstar, Date.now() + 5000); pendLoop(); S.zoom = null; save(); const y = scrollY; render(); scrollTo(0, y); return; }
   const t = e.target.closest('button, [data-eff]');
   if (!t) return;
   const top = stack[stack.length - 1];
