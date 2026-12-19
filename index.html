@@ -43,7 +43,7 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(var(--
 .fbtn[aria-pressed=true]{background:var(--rose);border-color:var(--rose)}
 .fbtn[aria-pressed=true] svg{stroke:#111214}
 .fbtn .n{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:#111214;color:var(--rose);border:1px solid var(--rose);font-size:11px;font-weight:700;line-height:16px;padding:0 4px;text-align:center}
-.pseg{position:relative;flex:1 0 auto;display:flex;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px;height:36px}
+.pseg{position:relative;overflow:hidden;flex:1 0 auto;display:flex;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px;height:36px}
 .pseg button{position:relative;z-index:1;flex:1 1 auto;border:0;background:none;border-radius:999px;padding:0 9px;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap;transition:color .25s}
 .pseg button[aria-checked=true]{color:#111214}
 .pseg button{display:inline-flex;align-items:center;justify-content:center;gap:4px}
@@ -120,6 +120,13 @@ main{padding:0 16px calc(32px + var(--safe-b));max-width:860px;margin:0 auto}
 .starempty p{margin:0 0 10px;color:var(--mute);font-size:15px}
 .cempty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px}
 .cempty p{margin:0 0 10px;color:var(--mute);font-size:15px;max-width:340px}
+.pkrow{position:relative;display:flex;align-items:center;gap:6px}
+.pkrow .pickbtn{margin-top:0}
+.pkq summary{list-style:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;cursor:pointer}
+.pkq summary::-webkit-details-marker{display:none}
+.pkq summary svg{width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:1.8;stroke-linecap:round}
+.pkq[open] summary svg{stroke:var(--rose)}
+.pkt{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:min(260px,80vw);background:var(--ink);color:#111214;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.35;text-align:left;box-shadow:0 6px 24px #0008;z-index:2}
 .pickbtn{background:var(--rose);border-color:var(--rose);color:#111214;font-weight:600;margin-top:4px}
 .newdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--rose);margin-left:6px;vertical-align:middle}
 .more{border:0;background:none;color:var(--rose);font-weight:600;font-size:14px;padding:10px 2px;min-height:44px}

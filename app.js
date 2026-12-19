@@ -130,7 +130,13 @@ function placePThumb(instant){
   const seg = $('#pSeg'); if (!seg) return;
   const th = seg.querySelector('.pthumb'), b = seg.querySelector('[aria-checked=true]');
   if (!b || !b.offsetWidth) return;
-  const go = () => { th.style.transform = `translateX(${b.offsetLeft}px)`; th.style.width = b.offsetWidth + 'px'; };
+  const go = () => {
+    // measured from the control's inner edge and kept inside it, so the highlight never runs past the pill
+    const sr = seg.getBoundingClientRect(), br = b.getBoundingClientRect(), bl = seg.clientLeft;
+    const inner = seg.clientWidth - 3;
+    const x = Math.max(3, br.left - sr.left - bl), w = Math.min(br.width, inner - x);
+    th.style.transform = `translateX(${x}px)`; th.style.width = w + 'px';
+  };
   if (instant || !th.dataset.on){ th.style.transition = 'none'; go(); th.offsetWidth; th.style.transition = ''; th.dataset.on = 1; }
   else go();
 }
@@ -265,7 +271,7 @@ function render(){
     <section class="card scard">
       <div class="ch"><h3>${yName} vs ${lang && S.axis === 'time' ? 'time' : 'price'}</h3>${effTog}${xTog}</div>
       <div class="chart" id="chart"><svg id="sc" role="img" aria-label="${esc(yName)} against ${lang && S.axis === 'time' ? 'time per task' : 'price'}, log scale"></svg>
-        <div class="tip" id="tip"></div><button class="chip reset" id="reset">Reset</button>${emptyStar ? `<div class="cempty"><p>Tap the star on a model's page to keep it here.</p>${lang ? `<p>Or start with a few picks, each the best at something: the top labs' flagships, the best open model, the best small ones and the best cheap one.</p><button class="chip pickbtn" id="bPicks">Start with editorial picks</button>` : ''}</div>` : ''}</div>
+        <div class="tip" id="tip"></div><button class="chip reset" id="reset">Reset</button>${emptyStar ? `<div class="cempty"><p>${lang ? 'Star a model to add it to this page<br>or' : 'Star a model to add it to this page'}</p>${lang ? `<div class="pkrow"><button class="chip pickbtn" id="bPicks">Start with editorial picks</button><details class="pkq"><summary aria-label="What are the editorial picks?" title="What are the editorial picks?"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></summary><div class="pkt">Each pick is the best at something: the top labs' flagships, the best open model, the best small ones and the best cheap one.</div></details></div>` : ''}</div>` : ''}</div>
       <p class="hint"${emptyStar ? ' hidden' : ''}>Press and hold to read a dot, pinch to zoom, tap to open.${lang ? '' : ' Generation time isn’t published for these models, so only price is plotted.'}</p>
     </section>
     ${emptyStar ? '' : sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows, k, title, get, sort, fmt, picker, i)).join('')}
