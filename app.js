@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1219k';
+const APP_V = '1219l';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -321,6 +321,7 @@ function render(){
       <p class="hint"${noStars ? ' hidden' : ''}>Drag to read a dot, pinch to zoom, tap a dot for its card.${lang ? '' : ' Generation time isn’t published for these models, so only price is plotted.'}</p>
     </section>
     ${emptyStar ? '' : sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows.filter(r => S.pareto || !r.extra), k, title, get, sort, fmt, picker, i)).join('')}
+    ${emptyStar ? '' : unscoredHtml()}
     <footer>Numbers from <a href="${esc(D.source.url)}">${esc(D.source.name)}</a>, updated ${esc(updatedLabel())}. ${lang ? esc(D.notes.language) : 'Prices are each maker’s API list price.'} Colours show each maker; larger dots and the dashed line mark the price frontier: no other model is both cheaper and higher scoring.</footer>`;
   fitHero(); glideNext = true; drawScatter(rows); placeXThumb();
 }
@@ -342,6 +343,23 @@ function fitHero(){
 }
 addEventListener('resize', fitHero);
 document.fonts && document.fonts.ready.then(fitHero);
+// Open models that Artificial Analysis lists but hasn't scored yet: shown under Open weights, filtered by size and maker,
+// newest first. A model leaves this list once it has a score and joins the rankings.
+const sizeLabel = (p, a) => p == null ? '' : (p < 1 ? Math.round(p * 1000) + 'M' : +p.toFixed(1) + 'B') + (a != null ? ' · ' + +a.toFixed(1) + 'B active' : '');
+function unscoredHtml(){
+  if (S.type !== 'language' || S.weights !== 'open' || S.onlyMy || !(D.unscored || []).length) return '';
+  const scored = new Set(D.language.map(m => m.name.toLowerCase()));
+  let list = D.unscored.filter(u => u.open === true && !scored.has(u.name.toLowerCase()));
+  if (S.makers.size) list = list.filter(u => S.makers.has(u.maker));
+  if (S.sizeCap < 3) list = list.filter(u => u.params != null && u.params <= CAPS[S.sizeCap][1]);
+  if (!list.length) return '';
+  list.sort((a, b) => (b.released || '').localeCompare(a.released || '') || a.name.localeCompare(b.name));
+  const open = S.showAll.unscored, shown = open ? list : list.slice(0, 12);
+  return `<section class="card"><div class="ch"><h3>Not scored yet</h3><span class="ucount">${list.length}</span></div>
+    <p class="hint uhint">Open models Artificial Analysis lists without a score yet.</p>
+    <div class="ulist">${shown.map(u => `<div class="urow">${mkLogo(u.maker)}<span class="un">${esc(u.name)}</span><span class="us2">${esc(sizeLabel(u.params, u.active))}</span></div>`).join('')}</div>
+    ${list.length > 12 ? `<button class="more" data-more="unscored">${open ? 'Show fewer' : 'Show all ' + list.length}</button>` : ''}</section>`;
+}
 function barSection(rows, k, title, get, sort, fmt, picker, i){
   const list = rows.filter(r => get(r) != null && !(k === 'cost' && get(r) <= 0)).sort(sort);
   const max = Math.max(...list.map(get), 0) || 1;
@@ -918,7 +936,8 @@ function updateBadge(){ if (!D) return; const n = newCount(S.type), b = $('#badg
 function openLog(){
   const t = S.type, ls = lastSeen(t);
   const list = D.changelog.filter(c => c.type === t);
-  sheet('What’s new in ' + $('#type').selectedOptions[0].text.toLowerCase(), list.length ? list.map(c => `<button class="li" data-open="${esc(c.model)}">
+  const makerOf = id => { const m = t === 'language' ? D.language.find(x => x.id === id) : findMedia(id); return m ? m.maker : null; };
+  sheet('What’s new in ' + $('#type').selectedOptions[0].text.toLowerCase(), list.length ? list.map(c => `<button class="li chl" data-open="${esc(c.model)}">${makerOf(c.model) ? mkLogo(makerOf(c.model)) : ''}
     <span class="t">${esc(c.name)}${c.at > ls ? '<span class="newdot"></span>' : ''}<small>${esc(c.text)}</small></span><span class="s" style="font-weight:400;color:var(--mute);font-size:13px">${esc(dateLabel(c.at, c.approx))}</span></button>`).join('')
     : '<div class="empty">Nothing new yet.</div>');
   const mx = list.reduce((a, c) => c.at > a ? c.at : a, ls);
