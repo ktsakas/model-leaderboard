@@ -66,11 +66,12 @@ const isNew = s => s && s.length === 10 && (new Date(D.updated) - localDate(s)) 
 const effSort = (a, b) => ORDER.indexOf(a.e) - ORDER.indexOf(b.e);
 
 // ---------- rows ----------
-function langRows(){
+function langRows(every){
   const out = [];
   for (const m of D.language){
     let effs;
-    if (S.effort === 'default') effs = [m.efforts.find(e => e.e === m.def) || m.efforts[0]];
+    if (every) effs = m.efforts.slice();
+    else if (S.effort === 'default') effs = [m.efforts.find(e => e.e === m.def) || m.efforts[0]];
     else if (S.effort === 'max') effs = [m.efforts[0]];
     else if (S.effort === 'all') effs = m.efforts.slice();
     else effs = m.efforts.filter(e => e.e === S.effort);
@@ -95,16 +96,28 @@ function frontierOf(rows){
   for (const r of pts) if (r.score > best){ best = r.score; f.push(r); }
   return f;
 }
-function filtered(){
-  let rows = S.type === 'language' ? langRows() : mediaRows();
+function applyFilters(rows){
   if (S.makers.size) rows = rows.filter(r => S.makers.has(r.maker));
   if (S.weights === 'open') rows = rows.filter(r => r.open === true);
   if (S.weights === 'closed') rows = rows.filter(r => r.open === false);
   if (S.weights === 'open' && S.type === 'language' && S.sizeCap < 3) rows = rows.filter(r => r.params != null && r.params <= CAPS[S.sizeCap][1]);
   rows = rows.filter(r => !S.hidden.has(S.type + ':' + r.id));
   if (S.onlyMy) rows = rows.filter(r => S.my.has(S.type + ':' + r.id) || S.my.has(S.type + ':' + r.key));
-  const fr = new Set(frontierOf(rows).map(r => r.key));
-  for (const r of rows) r.front = fr.has(r.key);
+  return rows;
+}
+function filtered(){
+  const lang = S.type === 'language';
+  let rows = applyFilters(lang ? langRows() : mediaRows());
+  // The frontier is built from every effort level as its own point. Levels on it that the effort filter
+  // would hide are added as extra rows: they show on the chart (and in the lists under Frontier).
+  let fr;
+  if (lang && S.effort !== 'all'){
+    fr = frontierOf(applyFilters(langRows(true)));
+    const have = new Set(rows.map(r => r.key));
+    for (const r of fr) if (!have.has(r.key)){ r.extra = true; rows.push(r); }
+  } else fr = frontierOf(rows);
+  const fk = new Set(fr.map(r => r.key));
+  for (const r of rows) r.front = fk.has(r.key);
   if (S.pareto) rows = rows.filter(r => r.front);
   return rows;
 }
@@ -255,13 +268,13 @@ function render(){
   const rows = filtered();
   const lang = S.type === 'language';
   const all = lang ? D.language.length : (D[S.type][S.sub[S.type]] || []).length;
-  const top = [...rows].sort((a, b) => b.score - a.score || (a.cost ?? 1e9) - (b.cost ?? 1e9))[0];
+  const top = [...rows].filter(r => S.pareto || !r.extra).sort((a, b) => b.score - a.score || (a.cost ?? 1e9) - (b.cost ?? 1e9))[0];
   let h2 = 'No models match these filters', sub = '';
   if (top){
     const subName = lang ? '' : ' in ' + SUBS[S.type].find(s => s[0] === S.sub[S.type])[1].toLowerCase();
     h2 = `${esc(top.name)} leads${subName} at <b>${top.score}</b>`;
     const fr = frontierOf(rows);
-    const near = fr.filter(r => r.score >= top.score - (lang ? 8 : 40)).sort((a, b) => xOf(a) - xOf(b))[0];
+    const near = fr.filter(r => r.score <= top.score && r.score >= top.score - (lang ? 8 : 40)).sort((a, b) => xOf(a) - xOf(b))[0];
     if (near && near.key !== top.key){
       const xv = lang && S.axis === 'time' ? mins(near.time) + ' a task' : money(near.cost) + (lang ? ' a task' : ' ' + UNIT[S.type]);
       sub = `${esc(near.name)}${near.eff && near.eff !== 'default' ? ' (' + ELAB[near.eff] + ')' : ''} is within ${top.score - near.score} points for ${xv}.`;
@@ -296,7 +309,7 @@ function render(){
         <div class="tip" id="tip"></div><button class="chip reset" id="reset">Reset</button>${noStars ? `<div class="cempty"><div class="cebox"><p>${lang ? 'Star a model to add it to this page</p><p class="cor">OR' : 'Star a model to add it to this page'}</p>${lang ? `<div class="pkrow"><button class="chip pickbtn" id="bPicks">Start with editorial picks</button></div>` : ''}</div></div>` : ''}</div>
       <p class="hint"${noStars ? ' hidden' : ''}>Press and hold to read a dot, pinch to zoom, tap to open.${lang ? '' : ' Generation time isn’t published for these models, so only price is plotted.'}</p>
     </section>
-    ${emptyStar ? '' : sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows, k, title, get, sort, fmt, picker, i)).join('')}
+    ${emptyStar ? '' : sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows.filter(r => S.pareto || !r.extra), k, title, get, sort, fmt, picker, i)).join('')}
     <footer>Numbers from <a href="${esc(D.source.url)}">${esc(D.source.name)}</a>, updated ${esc(updatedLabel())}. ${lang ? esc(D.notes.language) : 'Prices are each maker’s API list price.'} Colours show each maker; larger dots and the dashed line mark the price frontier: no other model is both cheaper and higher scoring.</footer>`;
   fitHero(); glideNext = true; drawScatter(rows); placeXThumb();
 }
@@ -796,7 +809,7 @@ function filtersHtml(){
     <label class="sw"><span>Only My models</span><input type="checkbox" id="fMy" ${S.onlyMy ? 'checked' : ''}></label>
     ${S.hidden.size ? `<div class="sw"><span>${S.hidden.size} model${S.hidden.size > 1 ? 's' : ''} hidden with Choose models</span><button class="chip" id="fUnhide">Show all</button></div>` : ''}
     <p class="hint">Open-weights and size details are shown only where the source states them.</p>
-    <button class="btn" id="fDone" style="width:100%;margin-top:16px">Show ${filtered().length} models</button>`;
+    <button class="btn" id="fDone" style="width:100%;margin-top:16px">Show ${filtered().filter(r => S.pareto || !r.extra).length} models</button>`;
 }
 function openPicker(){
   const lang = S.type === 'language';
@@ -861,7 +874,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'type'){ S.type = t.value; S.zoom = null; S.makers.clear(); S.showAll = {}; save(); return render(); }
-  if (t.id === 'fPar' || t.id === 'fMy'){ if (t.id === 'fPar') S.pareto = t.checked; else S.onlyMy = t.checked; S.zoom = null; save(); const b = $('#fDone'); if (b) b.textContent = `Show ${filtered().length} models`; return; }
+  if (t.id === 'fPar' || t.id === 'fMy'){ if (t.id === 'fPar') S.pareto = t.checked; else S.onlyMy = t.checked; S.zoom = null; save(); const b = $('#fDone'); if (b) b.textContent = `Show ${filtered().filter(r => S.pareto || !r.extra).length} models`; return; }
   if (t.dataset.pk){ const k = S.type + ':' + t.dataset.pk; t.checked ? S.hidden.delete(k) : S.hidden.add(k); save(); }
 });
 document.addEventListener('input', e => {
