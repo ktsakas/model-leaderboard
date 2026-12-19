@@ -56,7 +56,12 @@ const dayFmt = new Intl.DateTimeFormat(undefined, {month:'short', day:'numeric',
 const monFmt = new Intl.DateTimeFormat(undefined, {month:'short', year:'numeric'});
 const localDate = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d || 1); };
 const dateLabel = (s, approx) => !s ? '–' : (approx || s.length === 7) ? monFmt.format(localDate(s)) : dayFmt.format(localDate(s));
-const updatedLabel = () => { const d = new Date(D.updated); return dayFmt.format(d) + ', ' + d.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}); };
+const updatedLabel = () => {
+  const d = new Date(D.updated);
+  const tzOf = o => { try { return (new Intl.DateTimeFormat(undefined, {timeZoneName:o}).formatToParts(d).find(p => p.type === 'timeZoneName') || {}).value || ''; } catch (e) { return ''; } };
+  let tz = tzOf('shortGeneric'); if (!tz || /\s/.test(tz)) tz = tzOf('short');
+  return dayFmt.format(d) + ', ' + d.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}) + (tz ? ' (' + tz + ')' : '');
+};
 const isNew = s => s && s.length === 10 && (new Date(D.updated) - localDate(s)) / 864e5 <= 7;
 const effSort = (a, b) => ORDER.indexOf(a.e) - ORDER.indexOf(b.e);
 
@@ -201,7 +206,7 @@ function render(){
   ];
   $('#main').innerHTML = `
     <section class="hero"><h2>${h2}</h2>${sub ? `<p>${sub}</p>` : ''}
-      <div class="stamp"><i></i>Updated ${esc(updatedLabel())} · ${rows.length} of ${all} ${lang ? 'models' : 'models'}${effNote ? ' ' + effNote : ''}</div></section>
+      <div class="stamp"><i></i>Updated ${esc(updatedLabel())}</div></section>
     <section class="card scard">
       <div class="ch"><h3>${yName} vs ${lang && S.axis === 'time' ? 'time' : 'price'}</h3>${effTog}${xTog}</div>
       <div class="chart" id="chart"><svg id="sc" role="img" aria-label="${esc(yName)} against ${lang && S.axis === 'time' ? 'time per task' : 'price'}, log scale"></svg>
