@@ -501,8 +501,8 @@ function showScrub(px, py){
   const xv = $('#xv'), hz = $('#xhz'), c = $('#xc');
   xv.setAttribute('x1', x); xv.setAttribute('x2', x); xv.setAttribute('y1', SC.M.t); xv.setAttribute('y2', SC.H - SC.M.b);
   hz.setAttribute('y1', y); hz.setAttribute('y2', y); hz.setAttribute('x1', SC.M.l); hz.setAttribute('x2', SC.W - SC.M.r);
-  c.setAttribute('cx', x); c.setAttribute('cy', y);
-  if (snapKey !== r.key){ snapKey = r.key; try{ navigator.vibrate && navigator.vibrate(6); }catch(e){} }
+  c.style.display = 'none';
+  if (snapKey !== r.key){ snapKey = r.key; focusDot(r.key); try{ navigator.vibrate && navigator.vibrate(6); }catch(e){} }
   const tip = $('#tip'); const lang = S.type === 'language';
   tip.innerHTML = `<b>${esc(r.name)}${r.eff && r.eff !== 'default' ? ' · ' + ELAB[r.eff] : ''}</b>${lang ? 'Index' : 'Elo'} ${r.score}<br>` +
     (lang ? `${money(r.cost)}${r.costEst ? ' est.' : ''} a task · ${mins(r.time)}<br><span>${mkDot(r.maker)}${esc(r.maker)}${r.tok != null ? ' · ' + toks(r.tok) + ' tokens' : ''}</span>`
@@ -515,7 +515,17 @@ function showScrub(px, py){
   if (ty < 0) ty = y + 16;
   tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
 }
-function hideScrub(){ snapKey = null; const xh = $('#xh'); if (xh) xh.style.display = 'none'; const t = $('#tip'); if (t) t.style.display = 'none'; }
+// The dot under the finger grows a little, with a quick pop, and keeps its colour; it is raised above its neighbours.
+function focusDot(key){
+  const svg = $('#sc'); if (!svg) return;
+  svg.querySelectorAll('circle.focus').forEach(c => c.classList.remove('focus'));
+  if (!key) return;
+  const el = svg.querySelector(`circle[data-k="${CSS.escape(key)}"]`) || svg.querySelector(`circle[data-k="${CSS.escape('v:' + key)}"]`);
+  if (!el) return;
+  el.parentNode.appendChild(el);
+  void el.getBoundingClientRect(); el.classList.add('focus');
+}
+function hideScrub(){ focusDot(null); snapKey = null; const xh = $('#xh'); if (xh) xh.style.display = 'none'; const t = $('#tip'); if (t) t.style.display = 'none'; }
 function zoomBy(cx, cy, fx, fy, from){
   const d = from || SC.d;
   const ux = d.x0 + (cx - SC.M.l) / (SC.W - SC.M.l - SC.M.r) * (d.x1 - d.x0);
