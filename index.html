@@ -247,6 +247,7 @@ header.compact #sizebar .el button{font-size:11px;padding:0 2px}
 .sheet.model .m-head h2{font-size:24px}
 @media (prefers-reduced-motion:reduce){.sheet,.scrim,.ef,.eth{transition:none}}
 @media (min-width:1100px){main{max-width:1680px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:16px;align-items:start}main>*{grid-column:1/-1}main>.scard{grid-column:1/5;align-self:stretch}main>.bsec{grid-column:span 2}main>.scard+.bsec{grid-column:5/7;align-self:stretch}main[data-n="2"]>.bsec+.bsec{grid-column:1/-1}.pseg{flex:0 0 auto}.pseg button{flex:0 0 auto;padding:0 18px}}
+@media (min-width:1100px){header{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;border-bottom:1px solid var(--line)}header .top{display:contents}.brand{order:1}#type{order:2}#presets{order:3;border-bottom:0;padding:0}header .sp{order:4;flex:1}#bSearch,#bBell{order:5}#subs{order:6;flex-basis:100%}#sizebar{order:7;flex-basis:100%;border-bottom:0}header{min-height:60px}#sizebar>*{max-width:440px}.sheet{left:auto;right:0;width:min(460px,40vw);max-width:none;margin:0;transform:translateX(105%);border-left:1px solid #ffffff38;box-shadow:-12px 0 40px #0008}.sheet.on,.sheet.on.peek{transform:none}.sheet.peek{border-radius:0;border:0;border-left:1px solid #ffffff38;box-shadow:-12px 0 40px #0008}.sheet.peek .sb{overflow:auto}.sheet::before{display:none}.scrim.peek{display:none}.dskx{display:grid!important;position:absolute;top:calc(var(--safe-t) + 8px);right:8px;z-index:3;background:var(--card2);border-radius:50%}}.dskx{display:none}
 </style>
 </head>
 <body>
@@ -273,8 +274,9 @@ header.compact #sizebar .el button{font-size:11px;padding:0 2px}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
   <div class="sh"><button class="ib" id="shBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3 id="shT"></h3><span id="shX"></span></div>
   <div class="sb" id="shB"></div>
+  <button class="ib dskx" id="shClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
-<script src="app.js?v=1220g"></script>
+<script src="app.js?v=1220h"></script>
 <script src="logo.js?v=1"></script>
 </body>
 </html>

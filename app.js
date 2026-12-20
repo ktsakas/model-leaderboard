@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220g';
+const APP_V = '1220h';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -1130,6 +1130,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); i = Math.min(Math.max(i, 0), CAPS.length - 1); szSet(sl, i); szCommit(i); const ns = $('#szslide'); if (ns) ns.focus();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length) closeSheet(); });
+$('#shClose')?.addEventListener('click', () => { if (stack.length) closeSheet(); });
 // shrink the size slider once the page scrolls; gap between thresholds stops flicker
 const hdr = document.querySelector('header');
 // the space the header gives up when compact is kept as margin below it, so the page never jumps and re-triggers the toggle
