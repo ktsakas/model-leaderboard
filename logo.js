@@ -194,9 +194,10 @@ function frame(t){c.fillStyle=th[0];c.fillRect(XL,0,W,120);
 return {frame,TOT,SEGS,T,cl,check:{xEnd,XP,PL,R1,x1,GI}};}
 
 const A=makeAnim(cv,false),END=A.TOT-.001;
+let playing=false,start=null;
+function loop(now){if(start==null)start=now;const t=(now-start)/1000;if(t>=END){A.frame(END);playing=false;try{localStorage.setItem('lb.logoPlayed','1')}catch(e){}return;}A.frame(t);requestAnimationFrame(loop);}
+function play(){if(playing)return;playing=true;start=null;requestAnimationFrame(loop);}
+cv.style.cursor='pointer';cv.addEventListener('click',play);
 let seen=false;try{seen=!!localStorage.getItem('lb.logoPlayed')}catch(e){seen=true}
-if(seen||matchMedia('(prefers-reduced-motion: reduce)').matches){A.frame(END);return;}
-let start=null;
-function loop(now){if(start==null)start=now;const t=(now-start)/1000;if(t>=END){A.frame(END);try{localStorage.setItem('lb.logoPlayed','1')}catch(e){}return;}A.frame(t);requestAnimationFrame(loop);}
-requestAnimationFrame(loop);
+if(seen||matchMedia('(prefers-reduced-motion: reduce)').matches)A.frame(END);else play();
 })();
