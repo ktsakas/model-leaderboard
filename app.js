@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220h';
+const APP_V = '1220i';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;

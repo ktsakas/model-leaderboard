@@ -161,7 +161,7 @@ footer a{color:var(--mute)}
 .sheet.on.peek{transform:translateY(calc(100% - var(--peek, 320px)))}.sheet.peek{border-radius:18px 18px 0 0;box-shadow:0 -8px 30px #0008;border:1px solid #ffffff38;border-bottom:0}
 .sheet.peek::before,.sheet.model::before{opacity:1}.sheet.peek::before{top:6px}
 .sheet.model #shBack{display:none}.sheet.model .sh{position:absolute;left:0;right:0;top:0;z-index:1;min-height:44px;padding:calc(var(--safe-t) + 14px) 16px 8px;background:var(--bg);opacity:0;pointer-events:none;transition:opacity .15s}.sheet.model.titled .sh{opacity:1}.sheet.model .sb{padding-top:calc(var(--safe-t) + 20px)}.sheet.model.peek .sb{padding-top:20px}.sheet.model::before{z-index:2}
-.m-head .trow{display:flex;align-items:center;gap:6px}.m-head .trow h2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m-head .trow .star{flex:none;margin-right:-10px}
+.m-head .trow{display:flex;align-items:center;gap:6px}.m-head .trow h2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m-head .trow .star{flex:none;margin-right:-10px}.m-head>p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet.peek .sh{padding-top:14px;border-bottom-color:transparent}
 .sheet.peek .sb{overflow:hidden}
 .scrim.peek{background:transparent;pointer-events:none}
@@ -247,7 +247,7 @@ header.compact #sizebar .el button{font-size:11px;padding:0 2px}
 .sheet.model .m-head h2{font-size:24px}
 @media (prefers-reduced-motion:reduce){.sheet,.scrim,.ef,.eth{transition:none}}
 @media (min-width:1100px){main{max-width:1680px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:16px;align-items:start}main>*{grid-column:1/-1}main>.scard{grid-column:1/5;align-self:stretch}main>.bsec{grid-column:span 2}main>.scard+.bsec{grid-column:5/7;align-self:stretch}main[data-n="2"]>.bsec+.bsec{grid-column:1/-1}.pseg{flex:0 0 auto}.pseg button{flex:0 0 auto;padding:0 18px}}
-@media (min-width:1100px){header{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;border-bottom:1px solid var(--line)}header .top{display:contents}.brand{order:1}#type{order:2}#presets{order:3;border-bottom:0;padding:0}header .sp{order:4;flex:1}#bSearch,#bBell{order:5}#subs{order:6;flex-basis:100%}#sizebar{order:7;flex-basis:100%;border-bottom:0}header{min-height:60px}#sizebar>*{max-width:440px}.sheet{left:auto;right:0;width:min(460px,40vw);max-width:none;margin:0;transform:translateX(105%);border-left:1px solid #ffffff38;box-shadow:-12px 0 40px #0008}.sheet.on,.sheet.on.peek{transform:none}.sheet.peek{border-radius:0;border:0;border-left:1px solid #ffffff38;box-shadow:-12px 0 40px #0008}.sheet.peek .sb{overflow:auto}.sheet::before{display:none}.scrim.peek{display:none}.dskx{display:grid!important;position:absolute;top:calc(var(--safe-t) + 8px);right:8px;z-index:3;background:var(--card2);border-radius:50%}}.dskx{display:none}
+@media (min-width:1100px){header{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;border-bottom:1px solid var(--line)}header .top{display:contents}.brand{order:1}#type{order:2}#presets{order:3;border-bottom:0;padding:0}header .sp{order:4;flex:1}#bSearch,#bBell{order:5}#subs{order:6;flex-basis:100%}#sizebar{order:7;flex-basis:100%;border-bottom:0}header{min-height:60px}#sizebar>*{max-width:440px}.sheet{left:auto;right:0;width:min(460px,40vw);max-width:none;margin:0;transform:translateX(105%);border-left:1px solid #ffffff38;box-shadow:-12px 0 40px #0008}.sheet.on,.sheet.on.peek{transform:none}.sheet.peek{border-radius:0;border:0;border-left:1px solid #ffffff38;box-shadow:-12px 0 40px #0008}.sheet.peek .sb{overflow:auto}.sheet::before{display:none}.scrim.peek{display:none}.sheet .m-head .trow{padding-right:48px}.dskx{display:grid!important;position:absolute;top:calc(var(--safe-t) + 8px);right:8px;z-index:3;background:var(--card2);border-radius:50%}}.dskx{display:none}
 </style>
 </head>
 <body>
@@ -276,7 +276,7 @@ header.compact #sizebar .el button{font-size:11px;padding:0 2px}
   <div class="sb" id="shB"></div>
   <button class="ib dskx" id="shClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
-<script src="app.js?v=1220h"></script>
+<script src="app.js?v=1220i"></script>
 <script src="logo.js?v=1"></script>
 </body>
 </html>
