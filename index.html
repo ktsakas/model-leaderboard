@@ -246,6 +246,7 @@ header.compact #sizebar .el button{font-size:11px;padding:0 2px}
 .etags button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#111214}
 .sheet.model .m-head h2{font-size:24px}
 @media (prefers-reduced-motion:reduce){.sheet,.scrim,.ef,.eth{transition:none}}
+.intro{position:fixed;inset:0;z-index:1000;background:var(--bg);display:flex;align-items:center;justify-content:center;transition:opacity .45s}.intro.out{opacity:0;pointer-events:none}.intro canvas{width:min(94vw,70vh);height:auto;aspect-ratio:1;display:block}.intro.wide canvas{width:min(94vw,140vh);aspect-ratio:2/1}
 </style>
 </head>
 <body>
@@ -273,6 +274,7 @@ header.compact #sizebar .el button{font-size:11px;padding:0 2px}
   <div class="sh"><button class="ib" id="shBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3 id="shT"></h3><span id="shX"></span></div>
   <div class="sb" id="shB"></div>
 </div>
-<script src="app.js?v=1219m"></script>
+<script src="app.js?v=1220a"></script>
+<script src="intro.js?v=1"></script>
 </body>
 </html>
