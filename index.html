@@ -27,7 +27,7 @@ button{cursor:pointer}
 .scroll{overflow-x:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
 header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(var(--safe-t) + 8px) 16px 0}
 .top{display:flex;align-items:center;gap:8px;height:48px}
-.brand{font:700 18px/1 "Inter Tight",Inter,sans-serif;margin:0;letter-spacing:-.01em}
+.brand{font:700 18px/1 "Inter Tight",Inter,sans-serif;margin:0;letter-spacing:-.01em;flex:none}.brand canvas{width:44px;height:44px;display:block;border-radius:10px}.srl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .type{appearance:none;-webkit-appearance:none;background:var(--card2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23f5b14c' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line);border-radius:999px;padding:6px 30px 6px 12px;font-size:15px;font-weight:600;height:36px}
 .sp{flex:1}
 .ib{width:44px;height:44px;border:0;background:none;border-radius:12px;display:grid;place-items:center;position:relative}
@@ -246,13 +246,13 @@ header.compact #sizebar .el button{font-size:11px;padding:0 2px}
 .etags button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#111214}
 .sheet.model .m-head h2{font-size:24px}
 @media (prefers-reduced-motion:reduce){.sheet,.scrim,.ef,.eth{transition:none}}
-@media (min-width:1100px){main{max-width:1680px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:16px;align-items:start}main>*{grid-column:1/-1}main>.scard{grid-column:1/4}main>.bsec{grid-column:span 2}main>.scard+.bsec{grid-column:4/7}main[data-n="2"]>.bsec+.bsec{grid-column:1/-1}.pseg{flex:0 0 auto}.pseg button{flex:0 0 auto;padding:0 18px}}
+@media (min-width:1100px){main{max-width:1680px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:16px;align-items:start}main>*{grid-column:1/-1}main>.scard{grid-column:1/5;align-self:stretch}main>.bsec{grid-column:span 2}main>.scard+.bsec{grid-column:5/7;align-self:stretch}main[data-n="2"]>.bsec+.bsec{grid-column:1/-1}.pseg{flex:0 0 auto}.pseg button{flex:0 0 auto;padding:0 18px}}
 </style>
 </head>
 <body>
 <header>
   <div class="top">
-    <h1 class="brand">Leaderboard</h1>
+    <h1 class="brand"><span class="srl">Leaderboard</span><canvas id="logo" width="176" height="176" aria-hidden="true"></canvas></h1>
     <select class="type" id="type" aria-label="Model type">
       <option value="language">Language</option>
       <option value="image">Image</option>
@@ -274,6 +274,7 @@ header.compact #sizebar .el button{font-size:11px;padding:0 2px}
   <div class="sh"><button class="ib" id="shBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3 id="shT"></h3><span id="shX"></span></div>
   <div class="sb" id="shB"></div>
 </div>
-<script src="app.js?v=1220d"></script>
+<script src="app.js?v=1220f"></script>
+<script src="logo.js?v=1"></script>
 </body>
 </html>

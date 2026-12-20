@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220d';
+const APP_V = '1220f';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -418,7 +418,11 @@ function niceLogTicks(a, b){
 function drawScatter(rows){
   const svg = $('#sc'), box = $('#chart');
   if (!svg || !box) return;
-  const W = box.clientWidth, H = Math.round(Math.min(Math.max(window.innerHeight * 0.5, 280), 480));
+  const W = box.clientWidth;
+  let H = Math.round(Math.min(Math.max(window.innerHeight * 0.5, 280), 480));
+  // On desktop the chart sits beside the Intelligence Index list and grows to match its height.
+  const nb = matchMedia('(min-width:1100px)').matches ? $('#main > .scard + .bsec') : null, scc = nb && $('#main > .scard');
+  if (nb && scc){ const chrome = scc.offsetHeight - box.offsetHeight; H = Math.round(Math.min(760, Math.max(H, nb.offsetHeight - chrome))); }
   const M = {l: 6, r: 6, t: 14, b: 34}; // edge to edge: y numbers sit inside the plot
   const pts = rows.filter(r => xOf(r) > 0 && r.score != null);
   const vgroups = [];
