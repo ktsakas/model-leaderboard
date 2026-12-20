@@ -247,6 +247,7 @@ header.compact #sizebar .el button{font-size:11px;padding:0 2px}
 .sheet.model .m-head h2{font-size:24px}
 @media (prefers-reduced-motion:reduce){.sheet,.scrim,.ef,.eth{transition:none}}
 .intro{position:fixed;inset:0;z-index:1000;background:var(--bg);display:flex;align-items:center;justify-content:center;transition:opacity .45s}.intro.out{opacity:0;pointer-events:none}.intro canvas{width:min(94vw,70vh);height:auto;aspect-ratio:1;display:block}.intro.wide canvas{width:min(94vw,140vh);aspect-ratio:2/1}
+@media (min-width:1100px){main{max-width:1680px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:16px;align-items:start}main>*{grid-column:1/-1}main>.scard{grid-column:1/4}main>.bsec{grid-column:span 2}main>.scard+.bsec{grid-column:4/7}main[data-n="2"]>.bsec+.bsec{grid-column:1/-1}.pseg{flex:0 0 auto}.pseg button{flex:0 0 auto;padding:0 18px}}
 </style>
 </head>
 <body>
@@ -274,7 +275,7 @@ header.compact #sizebar .el button{font-size:11px;padding:0 2px}
   <div class="sh"><button class="ib" id="shBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h3 id="shT"></h3><span id="shX"></span></div>
   <div class="sb" id="shB"></div>
 </div>
-<script src="app.js?v=1220a"></script>
+<script src="app.js?v=1220c"></script>
 <script src="intro.js?v=1"></script>
 </body>
 </html>

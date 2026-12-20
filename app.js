@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220a';
+const APP_V = '1220c';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -328,6 +328,7 @@ function render(){
     ${emptyStar || onlyU ? '' : sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows.filter(r => S.pareto || !r.extra), k, title, get, sort, fmt, picker, i)).join('')}
     ${onlyU ? '' : uHtml}
     <footer>Numbers from <a href="${esc(D.source.url)}">${esc(D.source.name)}</a>, updated ${esc(updatedLabel())}. ${lang ? esc(D.notes.language) : 'Prices are each maker’s API list price.'} Colours show each maker; larger dots and the dashed line mark the price frontier: no other model is both cheaper and higher scoring.</footer>`;
+  $('#main').dataset.n = emptyStar || onlyU ? 0 : sections.length;
   fitHero(); glideNext = true; drawScatter(rows); placeXThumb();
 }
 // The line under the headline stays on one row, shrinking its text to the screen width (wrapping only if it would get too small).
@@ -402,7 +403,7 @@ function barSection(rows, k, title, get, sort, fmt, picker, i){
   const groups = unstar && list.some(r => PICKS.has(r.id)) ? STAR_GROUPS.map(([g, test, tip]) => [g, list.filter(r => test(PICKS.get(r.id))), tip]).filter(([, rs]) => rs.length) : null;
   const info = (g, tip) => tip ? `<button class="gi" data-gtip aria-label="About ${g}" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button><span class="gtip" role="note" hidden>${esc(tip)}</span>` : '';
   const body = groups ? groups.map(([g, rs, tip]) => `<div class="grp">${g}${info(g, tip)}</div>${rowsHtml(rs)}`).join('') : rowsHtml(shown);
-  return `<section class="card"><div class="ch"><h3>${esc(title)}</h3>${picker ? `<button class="chip pick" id="bPick">Choose models</button>` : ''}</div>
+  return `<section class="card bsec"><div class="ch"><h3>${esc(title)}</h3>${picker ? `<button class="chip pick" id="bPick">Choose models</button>` : ''}</div>
     <div class="bars" id="bars-${i}">${body || '<div class="empty">No numbers for these models.</div>'}</div>
     ${!groups && list.length > 12 ? `<button class="more" data-more="${k}">${open ? 'Show fewer' : 'Show all ' + list.length}</button>` : ''}</section>`;
 }
