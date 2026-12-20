@@ -3,7 +3,7 @@
 const cv=document.getElementById('logo');if(!cv)return;
 const th=['#050506','#ffffff','#a9afb7','#f5b14c'];
 const WOOD='#B07A45',ROPE='#C9A46A',ROPE2='#7A5A30';
-function makeAnim(cv,wide){
+function makeAnim(cv,wide,OLDG){
 const c=cv.getContext('2d'),X0=wide?-120:0,W=wide?240:120,XL=X0,XR=X0+W,SC=cv.width/W;
 c.setTransform(SC,0,0,SC,-X0*SC,0);
 const F=[[28,88],[40,56],[62,38],[94,30]],PV=F[0],FLOOR=90,N=60,SHO=17,REACH=20,SPD=62,DX0=wide?-72:-12;
@@ -173,9 +173,12 @@ function stick(a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),u=[dx/L,
  const k=[a[0]+u[0]*L*.5-n[0]*1.4,a[1]+u[1]*L*.5-n[1]*1.4];c.strokeStyle=WOOD;c.lineWidth=1.3;c.lineCap='round';c.beginPath();c.moveTo(k[0]+n[0]*1.2,k[1]+n[1]*1.2);c.lineTo(k[0]-n[0]*1.6+u[0]*2.5,k[1]-n[1]*1.6+u[1]*2.5);c.stroke();}
 function rgba(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`;}
 function grid(a){c.save();c.beginPath();for(let i=0;i<=40;i++){const p=bz(lp(-.32,1.4,i/40));i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]);}const e=bz(1.4);c.lineTo(125,e[1]);c.lineTo(125,125);c.lineTo(bz(-.32)[0],125);c.closePath();c.clip();
- const al=(x,y)=>{const d=Math.min(x,120-x,y,120-y),f=cl(d/24);return .55*a*f*f*(3-2*f);};
- for(let x=0;x<120;x+=5)for(let y=1;y<120;y+=2.2){const v=al(x,y);if(v>.01){c.fillStyle=rgba(th[2],v);c.fillRect(x-.3,y,.6,.6);}}
- for(let y=5;y<120;y+=5)for(let x=1;x<120;x+=2.2){const v=al(x,y);if(v>.01){c.fillStyle=rgba(th[2],v);c.fillRect(x,y-.3,.6,.6);}}
+ const al=(x,y,m)=>{const d=Math.min(x,120-x,y,120-y),f=cl(d/24);return m*a*f*f*(3-2*f);};
+ if(OLDG){for(let x=0;x<120;x+=5)for(let y=1;y<120;y+=2.2){const v=al(x,y,.55);if(v>.01){c.fillStyle=rgba(th[2],v);c.fillRect(x-.3,y,.6,.6);}}
+ for(let y=5;y<120;y+=5)for(let x=1;x<120;x+=2.2){const v=al(x,y,.55);if(v>.01){c.fillStyle=rgba(th[2],v);c.fillRect(x,y-.3,.6,.6);}}}
+ else{const pt=(x,y)=>{const v=al(x,y,.9);if(v>.02){c.beginPath();c.arc(x,y,1.15,0,7);c.fillStyle=rgba(th[2],v);c.fill();}};
+ for(let x=6;x<120;x+=12)for(let y=2;y<120;y+=4)pt(x,y);
+ for(let y=6;y<120;y+=12)for(let x=2;x<120;x+=4)if((x-6)%12)pt(x,y);}
  c.restore();}
 function ext(a){[[0,-.24],[1,1.2]].forEach(([t0,t1])=>{for(let i=1;i<=7;i++){const k=i/7,p=bz(lp(t0,t1,k));c.beginPath();c.arc(p[0],p[1],1.3-.6*k,0,7);c.fillStyle=rgba(th[1],a*(.7*(1-k)+.02));c.fill();}});}
 function frame(t){c.fillStyle=th[0];c.fillRect(XL,0,W,120);
