@@ -2,11 +2,16 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220i';
+const APP_V = '1220j';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
-  try{ if (sessionStorage.getItem('lb.reloadedFor') === m[1]) return; sessionStorage.setItem('lb.reloadedFor', m[1]); }catch(e){}
+  // Never reload twice for the same version within 5 minutes; if storage is blocked, don't reload at all (avoids a reload loop).
+  try{
+    const k = 'lb.reloadedFor', prev = (sessionStorage.getItem(k) || localStorage.getItem(k) || '').split('|');
+    if (prev[0] === m[1] && Date.now() - (+prev[1] || 0) < 300000) return;
+    const val = m[1] + '|' + Date.now(); sessionStorage.setItem(k, val); localStorage.setItem(k, val);
+  }catch(e){ return; }
   location.reload();
 }).catch(() => {});
 setTimeout(checkFresh, 1500);
@@ -1159,9 +1164,31 @@ addEventListener('claude:export', e => {
 });
 
 // ---------- boot ----------
-fetch('data.json', {cache: 'no-cache'}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+// Show the last numbers this device loaded straight away, then swap in fresh ones. A slow or stuck request
+// times out and is retried, so the page never sits on "Loading" for good.
+let booted = false;
+const boot = d => {
   D = d;
   if (!D[S.type] && S.type !== 'language') S.type = 'language';
-  render(); bindChart();
-}).catch(err => { $('#load').textContent = 'The numbers didn’t load. Reload the page to try again.'; console.error(err); });
+  render();
+  if (!booted){ booted = true; bindChart(); }
+};
+const cachedData = (() => { try{ const t = localStorage.getItem('lb.data'); const d = t ? JSON.parse(t) : null; return d && d.language ? d : null; }catch(e){ return null; } })();
+if (cachedData){ try{ boot(cachedData); }catch(e){ console.error(e); } }
+function loadData(tries){
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const tm = setTimeout(() => { if (ctl) ctl.abort(); }, 12000);
+  fetch('data.json', {cache: 'no-cache', signal: ctl ? ctl.signal : undefined}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+    clearTimeout(tm);
+    if (!d || !d.language) throw new Error('data.json has no language list');
+    try{ localStorage.setItem('lb.data', JSON.stringify(d)); }catch(e){}
+    if (!booted || !cachedData || cachedData.updated !== d.updated || JSON.stringify(cachedData) !== JSON.stringify(d)) boot(d);
+  }).catch(err => {
+    clearTimeout(tm); console.error(err);
+    if (tries < 2){ setTimeout(() => loadData(tries + 1), 1500 * (tries + 1)); return; }
+    const l = $('#load');
+    if (!booted && l){ l.innerHTML = 'The numbers didn’t load. <button class="more" id="retry">Try again</button>'; $('#retry').addEventListener('click', () => { l.textContent = 'Loading the latest numbers…'; loadData(0); }); }
+  });
+}
+loadData(0);
 }
