@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220q';
+const APP_V = '1220r';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -624,6 +624,8 @@ function focusDot(key){
   el.parentNode.appendChild(el);
   void el.getBoundingClientRect(); el.classList.add('focus');
 }
+// End a readout: with a model card open, its dot stays marked; otherwise nothing is.
+function unscrub(){ hideScrub(); const ct = stack[stack.length - 1]; if (ct && ct.m) syncChartFocus(ct); }
 function hideScrub(){ focusDot(null); snapKey = null; const xh = $('#xh'); if (xh) xh.style.display = 'none'; const t = $('#tip'); if (t) t.style.display = 'none'; }
 function zoomBy(cx, cy, fx, fy, from){
   const d = from || SC.d;
@@ -670,7 +672,7 @@ function bindChart(){
     if (!locked){
       if (dx < 6 && dy < 6){ showScrub(...p); return; }
       moved = true;
-      if (dy > dx * 2){ active = false; t0 = null; hideScrub(); return; }
+      if (dy > dx * 2){ active = false; t0 = null; unscrub(); return; }
       locked = true;
     }
     e.preventDefault(); showScrub(...p);
@@ -679,14 +681,15 @@ function bindChart(){
     if (pinch){ if (e.touches.length < 2) pinch = null; return; }
     if (t0 && !moved && Date.now() - tStart < 300){ const r = nearest(t0[0], t0[1], 28); if (r){ e.preventDefault(); active = false; t0 = null; showScrub(0, 0, r); openModel(r.id, r.eff, true, true); return; } }
     if (t0 && !moved && Date.now() - tStart < 300 && cardUp()) closeSheet();
-    if (active) hideScrub();
+    if (active) unscrub();
     active = false; t0 = null;
   };
   box.addEventListener('touchend', end, {passive: false});
   box.addEventListener('touchcancel', () => { active = false; t0 = null; pinch = null; hideScrub(); });
   // mouse and pen
   box.addEventListener('pointermove', e => { if (e.pointerType === 'touch' || !e.target.closest('#chart')) return; const b = $('#chart').getBoundingClientRect(); showScrub(e.clientX - b.left, e.clientY - b.top); });
-  box.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideScrub(); }, true);
+  // only a pointer leaving the chart itself ends the readout (this listener also hears every row and button the pointer leaves)
+  box.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && e.target === $('#chart')) unscrub(); }, true);
   box.addEventListener('click', e => {
     if (!e.target.closest('#chart svg') || matchMedia('(pointer:coarse)').matches) return;
     const b = $('#chart').getBoundingClientRect(); const r = nearest(e.clientX - b.left, e.clientY - b.top, 28); if (r){ showScrub(0, 0, r); openModel(r.id, r.eff, true, true); } else if (cardUp()) closeSheet();
