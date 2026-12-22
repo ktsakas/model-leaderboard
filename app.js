@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220p';
+const APP_V = '1220q';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -518,6 +518,7 @@ function drawScatter(rows){
   SC = {pts: pts.concat(vpts.filter(v => !pts.some(r => r.key === v.key))), X, Y, d, base, W, H, M, inView};
   snapKey = null;
   glideDots(svg, fr.map(r => [r.key, X(xOf(r)), Y(r.score)]));
+  { const ct = stack[stack.length - 1]; if (ct && ct.m) syncChartFocus(ct); } // a redraw keeps the open card's dot marked
 }
 // The Price / Time highlight slides from the last axis to the new one (the toggle is rebuilt on each render).
 let lastAxis = null;
@@ -767,12 +768,15 @@ function fitKpis(){
 }
 // A card opened from the chart keeps its dot in focus: picking another effort level on the card moves the crosshair
 // to that level's dot when the chart plots it, and leaves it where it is when it doesn't.
+// The open card's model and effort level is always the one marked on the chart (crosshair and grown dot),
+// whether the card came from a dot, a list row or search. A level with no dot (no price, filtered out or
+// zoomed out of view) marks nothing.
 function syncChartFocus(top){
-  if (!SC || !snapKey || S.type !== 'language' || !snapKey.startsWith(top.m.id + '|')) return;
-  const k = top.m.id + '|' + top.st.eff;
+  if (!SC || !top || !top.m) return;
+  const k = S.type === 'language' ? top.m.id + '|' + top.st.eff : top.m.id;
   if (k === snapKey) return;
-  const r = SC.pts.find(p => p.key === k && SC.inView(p));
-  if (r) showScrub(0, 0, r);
+  const r = SC.pts.find(p => p.key === k && !p.variant && SC.inView(p));
+  if (r) showScrub(0, 0, r); else hideScrub();
 }
 const cardUp = () => { const t = stack[stack.length - 1]; return !!(t && t.m && t.peek); };
 // With a card up the page behind stays usable: a tap on a model swaps the card, a tap anywhere else closes it first.
