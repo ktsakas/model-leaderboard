@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220l';
+const APP_V = '1220m';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -372,12 +372,18 @@ function unscoredHtml(){
     ${list.length > 12 ? `<button class="more" data-more="unscored">${open ? 'Show fewer' : 'Show all ' + list.length}</button>` : ''}</section>`;
 }
 function barSection(rows, k, title, get, sort, fmt, picker, i){
-  const list = rows.filter(r => get(r) != null && !(k === 'cost' && get(r) <= 0)).sort(sort);
+  const sorted = rows.filter(r => get(r) != null && !(k === 'cost' && get(r) <= 0)).sort(sort);
+  // Every tab keeps a model's effort levels together, as the Frontier lists do: the levels sit back to back
+  // under one name line, placed where the model's best-ranked level falls.
+  const first = new Map(); sorted.forEach((r, j) => { if (!first.has(r.id)) first.set(r.id, j); });
+  const list = sorted.map((r, j) => [r, j]).sort((a, b) => first.get(a[0].id) - first.get(b[0].id) || a[1] - b[1]).map(([r]) => r);
   const max = Math.max(...list.map(get), 0) || 1;
   const min = k === 'score' ? Math.min(...list.map(get)) : 0;
   const lo = k === 'score' ? Math.max(0, min - (S.type === 'language' ? 5 : 60)) : 0;
   const open = S.showAll[k];
-  const shown = open ? list : list.slice(0, 12);
+  // Show 12 rows, but never cut a model's group of effort levels in half.
+  let cut = Math.min(12, list.length); while (cut < list.length && cut > 0 && list[cut].id === list[cut - 1].id) cut++;
+  const shown = open ? list : list.slice(0, cut);
   const effTag = r => r.eff && r.eff !== 'default' ? `<small>${ELAB[r.eff]}</small>` : '';
   // On the Starred view the main ranking gets a filled star on each row; tapping it unstars the model.
   const unstar = S.onlyMy && k === 'score';
@@ -410,7 +416,7 @@ function barSection(rows, k, title, get, sort, fmt, picker, i){
   const body = groups ? groups.map(([g, rs, tip]) => `<div class="grp">${g}${info(g, tip)}</div>${rowsHtml(rs)}`).join('') : rowsHtml(shown);
   return `<section class="card bsec"><div class="ch"><h3>${esc(title)}</h3>${picker ? `<button class="chip pick" id="bPick">Choose models</button>` : ''}</div>
     <div class="bars" id="bars-${i}">${body || '<div class="empty">No numbers for these models.</div>'}</div>
-    ${!groups && list.length > 12 ? `<button class="more" data-more="${k}">${open ? 'Show fewer' : 'Show all ' + list.length}</button>` : ''}</section>`;
+    ${!groups && list.length > cut ? `<button class="more" data-more="${k}">${open ? 'Show fewer' : 'Show all ' + list.length}</button>` : ''}</section>`;
 }
 
 // ---------- scatter ----------
