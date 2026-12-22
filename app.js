@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220k';
+const APP_V = '1220l';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -839,14 +839,14 @@ function openModel(id, eff, peek, fromChart){
 }
 // Model page title row: name on one line, star at its right end.
 // Stars on a model page follow the effort level shown: a model with several levels stars them one by one
-// (key "language:id|level"); an older whole-model star counts for every level.
+// (key "language:id|level"). A whole-model star (editorial picks, older stars) stands for the model's default level,
+// which is the level the Starred lists show for it.
 const cardStarKey = (m, st) => S.type === 'language' && st && st.eff && (m.efforts || []).length > 1 ? S.type + ':' + m.id + '|' + st.eff : S.type + ':' + m.id;
-const cardStarred = (m, st) => S.my.has(S.type + ':' + m.id) || S.my.has(cardStarKey(m, st));
+const cardStarred = (m, st) => { const whole = S.type + ':' + m.id, k = cardStarKey(m, st); return S.my.has(k) || (k !== whole && st.eff === m.def && S.my.has(whole)); };
 function toggleCardStar(m, st){
   const whole = S.type + ':' + m.id, k = cardStarKey(m, st);
   if (k === whole){ S.my.has(whole) ? S.my.delete(whole) : S.my.add(whole); return; }
-  if (S.my.has(k)) S.my.delete(k);
-  else if (S.my.has(whole)){ S.my.delete(whole); m.efforts.forEach(e => { if (e.e !== st.eff) S.my.add(S.type + ':' + m.id + '|' + e.e); }); }
+  if (cardStarred(m, st)){ S.my.delete(k); if (st.eff === m.def) S.my.delete(whole); }
   else S.my.add(k);
 }
 const titleRow = (m, inner, st) => { return `<div class="trow"><h2>${inner}</h2><button class="ib star" id="star" aria-pressed="${cardStarred(m, st)}" aria-label="Star this model"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button></div>`; };
