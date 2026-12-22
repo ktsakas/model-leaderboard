@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220j';
+const APP_V = '1220k';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -838,7 +838,18 @@ function openModel(id, eff, peek, fromChart){
   stack.push(entry); paintSheet();
 }
 // Model page title row: name on one line, star at its right end.
-const titleRow = (m, inner) => { const key = S.type + ':' + m.id; return `<div class="trow"><h2>${inner}</h2><button class="ib star" id="star" aria-pressed="${S.my.has(key)}" aria-label="Add to My models"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button></div>`; };
+// Stars on a model page follow the effort level shown: a model with several levels stars them one by one
+// (key "language:id|level"); an older whole-model star counts for every level.
+const cardStarKey = (m, st) => S.type === 'language' && st && st.eff && (m.efforts || []).length > 1 ? S.type + ':' + m.id + '|' + st.eff : S.type + ':' + m.id;
+const cardStarred = (m, st) => S.my.has(S.type + ':' + m.id) || S.my.has(cardStarKey(m, st));
+function toggleCardStar(m, st){
+  const whole = S.type + ':' + m.id, k = cardStarKey(m, st);
+  if (k === whole){ S.my.has(whole) ? S.my.delete(whole) : S.my.add(whole); return; }
+  if (S.my.has(k)) S.my.delete(k);
+  else if (S.my.has(whole)){ S.my.delete(whole); m.efforts.forEach(e => { if (e.e !== st.eff) S.my.add(S.type + ':' + m.id + '|' + e.e); }); }
+  else S.my.add(k);
+}
+const titleRow = (m, inner, st) => { return `<div class="trow"><h2>${inner}</h2><button class="ib star" id="star" aria-pressed="${cardStarred(m, st)}" aria-label="Star this model"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button></div>`; };
 function effSlider(m, effs, e){
   const n = effs.length;
   if (n < 2) return `<div class="efx">${effs.map(x => `<button class="chip" data-eff="${x.e}" aria-pressed="true">${ELAB[x.e]}${x.e === m.def ? ' · default' : ''}</button>`).join('')}</div>`;
@@ -860,7 +871,7 @@ function langPage(m, st){
   const effs = [...m.efforts].sort(effSort);
   const kp = (l, v, extra = '') => `<div class="kpi"><small>${l}</small><b>${v}</b>${extra}</div>`;
   const benches = Object.entries(m.bench || {});
-  return `<div class="m-head">${titleRow(m, esc(m.name) + (isNew(m.released) ? '<span class="newdot"></span>' : ''))}
+  return `<div class="m-head">${titleRow(m, esc(m.name) + (isNew(m.released) ? '<span class="newdot"></span>' : ''), st)}
       <p>${mkLogo(m.maker)}${esc(m.maker)} · ${m.open === true ? 'Open weights' : m.open === false ? 'Closed weights' : 'Weights not stated'}${m.params ? ' · ' + (m.params >= 1000 ? (m.params/1000) + 'T' : m.params + 'B') + (m.active ? ' (' + m.active + 'B active)' : '') : ''}${m.released ? ' · Released ' + esc(dateLabel(m.released)) : ''}</p></div>
     ${effSlider(m, effs, e)}
     <div class="kpis">
@@ -897,7 +908,7 @@ function cmpBlock(m, st, e){
 }
 function mediaPage(m, st){
   const ranks = SUBS[S.type].map(([k, l]) => { const list = D[S.type][k] || []; const i = list.findIndex(x => x.name === m.name); return i < 0 ? null : [l, i + 1, list[i].elo, list[i].price, list.length]; }).filter(Boolean);
-  return `<div class="m-head">${titleRow(m, esc(m.name))}<p>${mkLogo(m.maker)}${esc(m.maker)} · ${m.open === true ? 'Open weights' : m.open === false ? 'Closed weights' : 'Weights not stated'} · Released ${esc(dateLabel(m.released))}</p></div>
+  return `<div class="m-head">${titleRow(m, esc(m.name), st)}<p>${mkLogo(m.maker)}${esc(m.maker)} · ${m.open === true ? 'Open weights' : m.open === false ? 'Closed weights' : 'Weights not stated'} · Released ${esc(dateLabel(m.released))}</p></div>
     <div class="kpis">${ranks.map(([l, rank, elo, price, n]) => `<div class="kpi"><small>${esc(l)} · #${rank} of ${n}</small><b>${elo}</b><em>Elo</em><br><small>${money(price)} ${UNIT[S.type]}</small></div>`).join('')}</div>
     ${cmpBlock(m, st)}`;
 }
@@ -1031,7 +1042,7 @@ document.addEventListener('click', e => {
   }
   if (top && top.m){
     if (t.dataset.eff){ top.st.eff = t.dataset.eff; return paintSheet(); }
-    if (t.id === 'star'){ S.my.has(top.key) ? S.my.delete(top.key) : S.my.add(top.key); save(); t.setAttribute('aria-pressed', S.my.has(top.key)); return; }
+    if (t.id === 'star'){ toggleCardStar(top.m, top.st); save(); t.setAttribute('aria-pressed', cardStarred(top.m, top.st)); return; }
     if (t.id === 'bCmp') return pickerFor(top.m, top.st);
     if (t.id === 'bCmpX'){ top.st.cmp = null; return paintSheet(); }
   }
@@ -1067,6 +1078,7 @@ const esSet = (sl, i) => {
   sl.querySelector('.ef').style.width = p + '%'; sl.querySelector('.eth').style.left = p + '%';
   sl.querySelectorAll('.es').forEach((s, j) => s.classList.toggle('on', j <= i));
   document.querySelectorAll('.el button').forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+  { const top = stack[stack.length - 1], sb = $('#star'); if (top && top.m && sb) sb.setAttribute('aria-pressed', cardStarred(top.m, {eff: effs[i]})); }
   const nm = ELAB[effs[i]] + (effs[i] === sl.dataset.def ? ' · default' : '');
   const nEl = $('#effName'); if (nEl) nEl.textContent = nm;
   sl.setAttribute('aria-valuenow', i); sl.setAttribute('aria-valuetext', nm);
