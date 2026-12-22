@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220o';
+const APP_V = '1220p';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -80,6 +80,22 @@ const updatedLabel = () => {
 };
 const isNew = s => s && s.length === 10 && (new Date(D.updated) - localDate(s)) / 864e5 <= 7;
 const effSort = (a, b) => ORDER.indexOf(a.e) - ORDER.indexOf(b.e);
+// The levels an editorial pick stands for when it is starred as a whole: its API default level (never Max,
+// unless Max is all the model has) plus the cheapest level that costs at least 25% less per task and scores
+// no more than 5 points lower. Worked out from the data, so it follows the numbers as they change.
+function pickLevels(m){
+  const sc = m.efforts.filter(e => e.ii != null);
+  if (!sc.length) return [];
+  const nonMax = sc.filter(e => e.e !== 'max');
+  let base = sc.find(e => e.e === m.def) || sc[0];
+  if (base.e === 'max' && nonMax.length) base = [...nonMax].sort((a, b) => b.ii - a.ii)[0];
+  const cheaper = base.cost > 0 ? sc.filter(e => e !== base && e.e !== 'max' && e.cost > 0 && e.cost <= base.cost * 0.75 && e.ii >= base.ii - 5).sort((a, b) => a.cost - b.cost)[0] : null;
+  return cheaper ? [base.e, cheaper.e] : [base.e];
+}
+let pickCache = {d: null, ids: new Set()};
+const isPick = id => { if (pickCache.d !== D){ const t = S.type; S.type = 'language'; pickCache = {d: D, ids: new Set(editorialPicks().keys())}; S.type = t; } return pickCache.ids.has(id); };
+// A model starred as a whole stands for these levels: a pick's levels above, any other model its default level.
+const wholeLevels = m => isPick(m.id) ? pickLevels(m) : [m.def];
 
 // ---------- rows ----------
 function langRows(every){
@@ -87,6 +103,7 @@ function langRows(every){
   for (const m of D.language){
     let effs;
     if (every) effs = m.efforts.slice();
+    else if (S.effort === 'default' && S.onlyMy && S.my.has('language:' + m.id)){ const lv = wholeLevels(m); effs = m.efforts.filter(e => lv.includes(e.e)); }
     else if (S.effort === 'default') effs = [m.efforts.find(e => e.e === m.def) || m.efforts[0]];
     else if (S.effort === 'max') effs = [m.efforts[0]];
     else if (S.effort === 'all') effs = m.efforts.slice();
@@ -392,7 +409,7 @@ function barSection(rows, k, title, get, sort, fmt, picker, i){
   const effTag = r => r.eff && r.eff !== 'default' ? `<small>${ELAB[r.eff]}</small>` : '';
   // On the Starred view the main ranking gets a filled star on each row; tapping it unstars the model.
   const unstar = S.onlyMy && k === 'score';
-  const sk = r => { const a = S.type + ':' + r.key; return r.key !== r.id && (S.my.has(a) || PEND.has(a)) ? a : S.type + ':' + r.id; };
+  const sk = r => { const a = S.type + ':' + r.key; return r.key !== r.id && (S.my.has(a) || PEND.has(a) || (r.m && S.my.has(S.type + ':' + r.id) && wholeLevels(r.m).length > 1)) ? a : S.type + ':' + r.id; };
   const pend = r => S.onlyMy && PEND.has(sk(r));
   const usBtn = r => unstar && pend(r) ? `<span class="und" role="button" data-undo="${esc(sk(r))}" aria-label="Undo unstar ${esc(r.name)}">Undo<span class="cd">${pendLeft(sk(r))}s</span></span>` : unstar ? `<span class="us" role="button" data-unstar="${esc(sk(r))}" aria-label="Unstar ${esc(r.name)}" title="Unstar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></span>` : '';
   const rowHtml = (r, sub) => {
@@ -853,11 +870,13 @@ function openModel(id, eff, peek, fromChart){
 // (key "language:id|level"). A whole-model star (editorial picks, older stars) stands for the model's default level,
 // which is the level the Starred lists show for it.
 const cardStarKey = (m, st) => S.type === 'language' && st && st.eff && (m.efforts || []).length > 1 ? S.type + ':' + m.id + '|' + st.eff : S.type + ':' + m.id;
-const cardStarred = (m, st) => { const whole = S.type + ':' + m.id, k = cardStarKey(m, st); return S.my.has(k) || (k !== whole && st.eff === m.def && S.my.has(whole)); };
+const cardStarred = (m, st) => { const whole = S.type + ':' + m.id, k = cardStarKey(m, st); return S.my.has(k) || (k !== whole && S.my.has(whole) && wholeLevels(m).includes(st.eff)); };
+// Turn a whole-model star into stars on the levels it stands for, so one of them can be taken off alone.
+function splitWhole(m){ const whole = S.type + ':' + m.id; if (!S.my.has(whole)) return; S.my.delete(whole); wholeLevels(m).forEach(e => S.my.add(S.type + ':' + m.id + '|' + e)); }
 function toggleCardStar(m, st){
   const whole = S.type + ':' + m.id, k = cardStarKey(m, st);
   if (k === whole){ S.my.has(whole) ? S.my.delete(whole) : S.my.add(whole); return; }
-  if (cardStarred(m, st)){ S.my.delete(k); if (st.eff === m.def) S.my.delete(whole); }
+  if (cardStarred(m, st)){ splitWhole(m); S.my.delete(k); }
   else S.my.add(k);
 }
 const titleRow = (m, inner, st) => { return `<div class="trow"><h2>${inner}</h2><button class="ib star" id="star" aria-pressed="${cardStarred(m, st)}" aria-label="Star this model"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg></button></div>`; };
@@ -1025,7 +1044,7 @@ document.addEventListener('click', e => {
   const us = e.target.closest('[data-unstar]');
   const ud = e.target.closest('[data-undo]');
   if (ud){ e.preventDefault(); e.stopPropagation(); PEND.delete(ud.dataset.undo); S.my.add(ud.dataset.undo); S.zoom = null; save(); const y = scrollY; render(); scrollTo(0, y); return; }
-  if (us){ e.preventDefault(); e.stopPropagation(); S.my.delete(us.dataset.unstar); PEND.set(us.dataset.unstar, Date.now() + 5000); pendLoop(); S.zoom = null; save(); const y = scrollY; render(); scrollTo(0, y); return; }
+  if (us){ e.preventDefault(); e.stopPropagation(); { const k = us.dataset.unstar, w = k.split('|')[0], m = k.includes('|') && !S.my.has(k) && S.my.has(w) && S.type === 'language' ? D.language.find(x => S.type + ':' + x.id === w) : null; if (m) splitWhole(m); } S.my.delete(us.dataset.unstar); PEND.set(us.dataset.unstar, Date.now() + 5000); pendLoop(); S.zoom = null; save(); const y = scrollY; render(); scrollTo(0, y); return; }
   const ss = e.target.closest('[data-sstar]');
   if (ss){ const k = ss.dataset.sstar, nm = ss.getAttribute('aria-label').split(': ').slice(1).join(': '); S.my.has(k) ? S.my.delete(k) : S.my.add(k); PEND.delete(k); S.zoom = null; save(); const on = S.my.has(k); ss.setAttribute('aria-pressed', on); ss.setAttribute('aria-label', (on ? 'Remove from' : 'Add to') + ' My models: ' + nm); return; }
   const t = e.target.closest('button, [data-eff]');
