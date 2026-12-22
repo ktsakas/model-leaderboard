@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220n';
+const APP_V = '1220o';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -260,9 +260,11 @@ document.addEventListener('click', e => {
   document.querySelectorAll('.gtip').forEach(t => { if (!gi || t !== gi.nextElementSibling) t.hidden = true; });
   if (gi){ e.preventDefault(); e.stopPropagation(); const t = gi.nextElementSibling; t.hidden = !t.hidden; gi.setAttribute('aria-expanded', !t.hidden); }
 }, true);
-// Unstarred from the Starred list: gone from the chart at once, dimmed in the lists with an Undo countdown, then removed.
+// Unstarred from the Starred list: dimmed in the lists with an Undo countdown, then removed from lists and chart together.
 const PEND = new Map(); let pendTick = 0;
 const pendLeft = k => Math.max(1, Math.ceil((PEND.get(k) - Date.now()) / 1000));
+// The chart plots exactly what the lists show, including a just-unstarred row while its Undo is up.
+const chartRows = () => S.onlyMy && PEND.size ? withPending() : filtered();
 function withPending(){
   const add = [...PEND.keys()].filter(k => !S.my.has(k));
   add.forEach(k => S.my.add(k)); const r = filtered(); add.forEach(k => S.my.delete(k)); return r;
@@ -337,7 +339,7 @@ function render(){
     ${onlyU ? '' : uHtml}
     <footer>Numbers from <a href="${esc(D.source.url)}">${esc(D.source.name)}</a>, updated ${esc(updatedLabel())}. ${lang ? esc(D.notes.language) : 'Prices are each maker’s API list price.'} Colours show each maker; larger dots and the dashed line mark the price frontier: no other model is both cheaper and higher scoring.</footer>`;
   $('#main').dataset.n = emptyStar || onlyU ? 0 : sections.length;
-  fitHero(); glideNext = true; drawScatter(rows); placeXThumb();
+  fitHero(); glideNext = true; drawScatter(lrows); placeXThumb();
 }
 // The line under the headline stays on one row, shrinking its text to the screen width (wrapping only if it would get too small).
 function fitHero(){
@@ -615,7 +617,7 @@ function zoomBy(cx, cy, fx, fy, from){
   S.zoom = z;
 }
 let raf = 0;
-const redrawChart = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; drawScatter(filtered()); }); };
+const redrawChart = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; drawScatter(chartRows()); }); };
 function bindChart(){
   const box = $('#main');
   // Touch shows the crosshair at once, wherever the finger lands in the chart. A drag that starts mostly up or down hands the
@@ -1034,7 +1036,7 @@ document.addEventListener('click', e => {
   if (t.id === 'bFilt') return openFilters();
   if (t.id === 'mkMore'){ mkAll = !mkAll; return clampMakers(); }
   if (t.id === 'shBack') return closeSheet();
-  if (t.id === 'reset'){ S.zoom = null; return drawScatter(filtered()); }
+  if (t.id === 'reset'){ S.zoom = null; return drawScatter(chartRows()); }
   if (t.id === 'bPick') return openPicker();
   if (t.id === 'bPicks'){ for (const id of editorialPicks().keys()) S.my.add(S.type + ':' + id); S.zoom = null; save(); return render(); }
   if (t.dataset.preset){ if (!applyPreset(t.dataset.preset)) return; S.zoom = null; save(); return render(); }
@@ -1174,7 +1176,7 @@ const setCompact = on => {
 addEventListener('scroll', () => { const y = scrollY; if (y > 60) setCompact(true); else if (y < 10) setCompact(false); }, {passive: true});
 let rz = 0;
 let roW = 0;
-const ro = new ResizeObserver(() => { const w = document.body.clientWidth; if (w === roW) return; roW = w; clearTimeout(rz); rz = setTimeout(() => { if (D && $('#chart')) drawScatter(filtered()); }, 80); });
+const ro = new ResizeObserver(() => { const w = document.body.clientWidth; if (w === roW) return; roW = w; clearTimeout(rz); rz = setTimeout(() => { if (D && $('#chart')) drawScatter(chartRows()); }, 80); });
 ro.observe(document.body);
 addEventListener('claude:export', e => {
   if (!D) return;
