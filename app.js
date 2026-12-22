@@ -2,7 +2,7 @@
 // Model leaderboard. Data comes from data.json beside this file; a scheduled refresh replaces that file.
 // A phone or installed app can keep an old copy of the page for a few minutes. When the page on the server names a newer
 // version of this script, reload once so the newest code runs.
-const APP_V = '1220m';
+const APP_V = '1220n';
 const checkFresh = () => fetch('index.html?fresh=' + Date.now(), {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
   const m = t.match(/app\.js\?v=([\w-]+)/);
   if (!m || m[1] === APP_V) return;
@@ -128,8 +128,11 @@ function filtered(){
   // would hide are added as extra rows: they show on the chart (and in the lists under Frontier).
   let fr;
   if (lang && S.effort !== 'all'){
-    fr = frontierOf(applyFilters(langRows(true)));
     const have = new Set(rows.map(r => r.key));
+    let cand = applyFilters(langRows(true));
+    // On Starred the starred levels are the whole story: a level only counts there if it is listed or starred itself.
+    if (S.onlyMy) cand = cand.filter(r => have.has(r.key) || S.my.has(S.type + ':' + r.key));
+    fr = frontierOf(cand);
     for (const r of fr) if (!have.has(r.key)){ r.extra = true; rows.push(r); }
   } else fr = frontierOf(rows);
   const fk = new Set(fr.map(r => r.key));
@@ -284,7 +287,7 @@ function render(){
   const rows = filtered();
   const lang = S.type === 'language';
   const all = lang ? D.language.length : (D[S.type][S.sub[S.type]] || []).length;
-  const top = [...rows].filter(r => S.pareto || !r.extra).sort((a, b) => b.score - a.score || (a.cost ?? 1e9) - (b.cost ?? 1e9))[0];
+  const top = [...rows].sort((a, b) => b.score - a.score || (a.cost ?? 1e9) - (b.cost ?? 1e9))[0];
   let h2 = 'No models match these filters', sub = '';
   if (top){
     const subName = lang ? '' : ' in ' + SUBS[S.type].find(s => s[0] === S.sub[S.type])[1].toLowerCase();
@@ -330,7 +333,7 @@ function render(){
         <div class="tip" id="tip"></div><button class="chip reset" id="reset">Reset</button>${noStars ? `<div class="cempty"><div class="cebox"><p>${lang ? 'Star a model to add it to this page</p><p class="cor">OR' : 'Star a model to add it to this page'}</p>${lang ? `<div class="pkrow"><button class="chip pickbtn" id="bPicks">Start with editorial picks</button></div>` : ''}</div></div>` : ''}</div>
       <p class="hint"${noStars ? ' hidden' : ''}>Drag to read a dot, pinch to zoom, tap a dot for its card.${lang ? '' : ' Generation time isn’t published for these models, so only price is plotted.'}</p>
     </section>
-    ${emptyStar || onlyU ? '' : sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows.filter(r => S.pareto || !r.extra), k, title, get, sort, fmt, picker, i)).join('')}
+    ${emptyStar || onlyU ? '' : sections.map(([k, title, get, sort, fmt, picker], i) => barSection(lrows, k, title, get, sort, fmt, picker, i)).join('')}
     ${onlyU ? '' : uHtml}
     <footer>Numbers from <a href="${esc(D.source.url)}">${esc(D.source.name)}</a>, updated ${esc(updatedLabel())}. ${lang ? esc(D.notes.language) : 'Prices are each maker’s API list price.'} Colours show each maker; larger dots and the dashed line mark the price frontier: no other model is both cheaper and higher scoring.</footer>`;
   $('#main').dataset.n = emptyStar || onlyU ? 0 : sections.length;
